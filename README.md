@@ -206,9 +206,9 @@ Con più chiavi, i worker vengono assegnati a chiavi diverse in round-robin, rad
 
 | Fase | Modello | Motivo |
 |------|---------|--------|
-| Trascrizione audio | `gemini-2.5-flash` | Finestra contesto audio lunga (~9.5h) |
-| Raffinamento | `gemini-3.1-flash-lite-preview` | Veloce, economico, sufficiente per correzioni |
-| Generazione dispense | `gemini-3-flash-preview` | Modalità Thinking per output strutturato e rigoroso |
+| Trascrizione audio | `gemini-3-flash-preview` | Finestra contesto audio lunga (~9.5h) |
+| Raffinamento | `gemini-3.1-flash-lite` | Veloce, economico, sufficiente per correzioni |
+| Generazione dispense | `gemini-3.5-flash` | Modalità Thinking per output strutturato e rigoroso |
 
 ### Backend di trascrizione
 

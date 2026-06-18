@@ -12,7 +12,7 @@ OUTPUT_DIR       = Path("output_appunti")        # dispense finali
 
 # Lingua attiva: "en" | "it"
 # Controlla i prompt inviati ai modelli e la lingua di trascrizione Whisper.
-LANGUAGE = "en"
+LANGUAGE = "it"
 
 # ---------------------------------------------------------------------------
 # TRASCRIZIONE AUDIO
@@ -47,7 +47,7 @@ WHISPER_LANGUAGE   = LANGUAGE   # segue automaticamente la lingua attiva
 
 # --- Impostazioni Gemini Transcriber (backend "gemini") ---
 # Gemini 1.5 Pro ha la finestra di contesto audio più lunga (fino a ~9.5h)
-MODEL_TRANSCRIBER = "gemini-2.5-flash"
+MODEL_TRANSCRIBER = "gemini-3-flash-preview"
 
 # --- Parametri di elaborazione ---
 MAX_REFINER_RETRIES = 3
@@ -63,8 +63,8 @@ LITE_RATE_LIMIT = 30
 THINKING_RATE_LIMIT = 10
 
 # ID dei modelli Gemini
-MODEL_REFINER = "gemini-3.1-flash-lite-preview"
-MODEL_NOTES   = "gemini-3-flash-preview"
+MODEL_REFINER = "gemini-3.1-flash-lite"
+MODEL_NOTES   = "gemini-3.5-flash"
 
 # --- Safety settings ---
 SAFETY_SETTINGS = [
