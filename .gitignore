@@ -5,3 +5,4 @@ __pycache__/
 input_audio/
 input_trascrizioni/
 output_appunti/
+.idea/
