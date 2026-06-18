@@ -1,0 +1,9 @@
+[project]
+name = "pythonproject"
+version = "0.1.0"
+requires-python = ">=3.14"
+dependencies = [
+    "google-genai",
+    "openai-whisper",  # backend trascrizione locale; richiede ffmpeg installato nel sistema
+    "python-dotenv",
+]

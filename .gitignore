@@ -1,0 +1,7 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+input_audio/
+input_trascrizioni/
+output_appunti/
