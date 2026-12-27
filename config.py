@@ -30,7 +30,7 @@ VIDEO_EXTENSIONS = {".mp4", ".mov", ".m4v", ".mkv", ".avi", ".webm", ".wmv"}
 SEGMENT_MINUTES = 45
 
 # --- Impostazioni Whisper (backend "whisper") ---
-# Si installa con: uv sync --extra whisper-gpu (scheda NVIDIA) oppure uv sync --extra whisper (processore)
+# Si usa avviando con: avvia.bat whisper-gpu (scheda NVIDIA) oppure avvia.bat whisper (processore)
 # Modello: "auto" sceglie "turbo" con la scheda NVIDIA e "small" sul processore.
 # Oppure: tiny | base | small | medium | large-v3 | turbo (più grande = più accurato ma più lento)
 WHISPER_MODEL_SIZE = "auto"

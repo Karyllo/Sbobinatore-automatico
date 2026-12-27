@@ -2,7 +2,7 @@
 Modulo di trascrizione audio → testo.
 
 Espone un'unica funzione pubblica `transcribe_audio()` che delega al backend
-configurato in config.TRANSCRIPTION_BACKEND:
+scelto (config.TRANSCRIPTION_BACKEND, oppure --whisper all'avvio):
   - "gemini"  : upload su Google Files API + trascrizione con Gemini (predefinito)
   - "whisper" : trascrizione locale con faster-whisper, da installare a parte (nessun dato inviato)
 """
@@ -22,7 +22,6 @@ from api_pool import is_daily_quota_error, new_client
 from cache import PartCache
 from config import (
     DAILY_QUOTA_MESSAGE,
-    TRANSCRIPTION_BACKEND,
     SEGMENT_MINUTES,
     WHISPER_MODEL_SIZE,
     WHISPER_LANGUAGE,
@@ -72,14 +71,13 @@ def _get_whisper_model():
         except ImportError:
             raise ImportError(
                 "Whisper non è installato.\n"
-                "Con scheda NVIDIA:  uv sync --extra whisper-gpu\n"
-                "Senza:              uv sync --extra whisper\n"
-                "Oppure usa Gemini: TRANSCRIPTION_BACKEND = \"gemini\" in config.py."
+                "Avvia con \"avvia.bat whisper-gpu\" (scheda NVIDIA) o \"avvia.bat whisper\" (senza): lo installa da solo.\n"
+                "Su Mac e Linux: sh avvia.command whisper"
             )
         gpu = ctranslate2.get_cuda_device_count() > 0
         if gpu and not _load_nvidia_libraries():
             print("   [Whisper] Scheda NVIDIA trovata, ma mancano le sue librerie: uso il processore, molto più lento.\n"
-                  "             Per usare la scheda: uv sync --extra whisper-gpu")
+                  "             Per usare la scheda: avvia.bat whisper-gpu")
             gpu = False
         size = ("turbo" if gpu else "small") if WHISPER_MODEL_SIZE == "auto" else WHISPER_MODEL_SIZE
         print(f"   [Whisper] Carico il modello '{size}' {'sulla scheda NVIDIA' if gpu else 'sul processore'} "
@@ -248,23 +246,24 @@ def _wait_for_file_active(client, uploaded_file, timeout: int = 120):
 # Dispatcher pubblico
 # ---------------------------------------------------------------------------
 
-def transcribe_audio(audio_path: Path, api_pool: dict) -> str:
+def transcribe_audio(audio_path: Path, api_pool: dict, backend: str) -> str:
     """
     Trascrive un file audio o video usando il backend configurato.
 
     Parametri:
       audio_path : percorso al file audio o video da trascrivere
       api_pool   : pool API (usato solo dal backend "gemini")
+      backend    : "gemini" | "whisper"
 
     Ritorna il testo trascritto come stringa.
     Lancia ValueError se il backend configurato non è riconosciuto.
     """
-    if TRANSCRIPTION_BACKEND == "whisper":
+    if backend == "whisper":
         return transcribe_with_whisper(audio_path)
-    elif TRANSCRIPTION_BACKEND == "gemini":
+    elif backend == "gemini":
         return transcribe_with_gemini(audio_path, api_pool)
     else:
         raise ValueError(
-            f"Backend di trascrizione sconosciuto: '{TRANSCRIPTION_BACKEND}'. "
+            f"Backend di trascrizione sconosciuto: '{backend}'. "
             "Valori validi: 'whisper', 'gemini'."
         )

@@ -2,18 +2,41 @@
 
 Dalla registrazione di una lezione (audio **o video**) agli appunti in Markdown, con titoli e formule.
 
-## Come si usa
+**Non devi installare niente prima.** Python e il resto si scaricano da soli al primo avvio, e solo quello che serve. Ti serve una chiave gratuita di Google, che si crea su [aistudio.google.com/apikey](https://aistudio.google.com/apikey).
 
-1. **Scarica** il programma: pulsante verde **Code → Download ZIP** in questa pagina, poi estrai la cartella.
-2. **Metti la registrazione** nella cartella `input_audio`.
-3. **Avvia:**
-   - **Windows:** doppio clic su `avvia.bat`
-   - **Mac:** doppio clic su `avvia.command`
-   - **Linux:** `sh avvia.command` da un terminale aperto nella cartella
+## Installazione
 
-Gli appunti escono in `output_appunti`.
+**Senza terminale:** pulsante verde **Code → Download ZIP** in questa pagina, estrai la cartella e aprila.
 
-**La prima volta** il programma scarica da solo quello che gli serve e ti chiede una chiave di Google AI Studio: si crea gratis su [aistudio.google.com/apikey](https://aistudio.google.com/apikey) e si incolla una volta sola. Non devi installare Python, ffmpeg o altro.
+**Da terminale** (serve [git](https://git-scm.com/downloads)):
+
+```bash
+git clone https://github.com/Karyllo/Sbobinatore-automatico.git
+cd Sbobinatore-automatico
+```
+
+## Uso
+
+1. Metti la registrazione nella cartella `input_audio`.
+2. Avvia:
+
+   | | Doppio clic su | Oppure da terminale |
+   |---|---|---|
+   | **Windows** | `avvia.bat` | `.\avvia.bat` |
+   | **Mac** | `avvia.command` | `sh avvia.command` |
+   | **Linux** | | `sh avvia.command` |
+
+3. Solo la prima volta: incolla la chiave quando te la chiede.
+
+Gli appunti escono in `output_appunti`. Per la lezione dopo ripeti i passi 1 e 2.
+
+## Aggiornamento
+
+Con git, dalla cartella del programma: `git pull`. Chiave e appunti restano al loro posto.
+
+Con lo ZIP: scarica quello nuovo e copia nella cartella nuova `.env`, `input_trascrizioni` e `output_appunti` da quella vecchia.
+
+## Se qualcosa non va
 
 > **Se il sistema blocca l'avvio** perché il file arriva da internet:
 > su Windows «Ulteriori informazioni» → «Esegui comunque»; su Mac Impostazioni di Sistema → Privacy e sicurezza → «Apri comunque».
@@ -34,7 +57,6 @@ Sono in `config.py`. Le più utili:
 | Parametro | Predefinito | Cosa fa |
 |---|---|---|
 | `LANGUAGE` | `"it"` | lingua degli appunti: `"it"` o `"en"` |
-| `TRANSCRIPTION_BACKEND` | `"gemini"` | chi trascrive: `"gemini"` o `"whisper"` |
 | `MODEL_TRANSCRIBER` | `gemini-3.5-flash` | modello per la trascrizione |
 | `MODEL_REFINER` | `gemini-3.1-flash-lite` | modello che ripulisce il testo |
 | `MODEL_NOTES` | `gemini-4-helium` | modello che scrive gli appunti |
@@ -45,15 +67,12 @@ Ogni modello ha una quota giornaliera separata: per questo le tre fasi ne usano 
 
 Utile se hai una **scheda NVIDIA** o se non vuoi mandare la registrazione a Google. Gli appunti li scrive comunque Gemini, quindi la chiave serve lo stesso e il testo della trascrizione viene inviato.
 
-1. Apri il terminale nella cartella del programma e scrivi **una** di queste righe:
+Basta aggiungere una parola all'avvio, dal terminale nella cartella del programma. La prima volta scarica anche Whisper:
 
-   ```bash
-   uv sync --extra whisper-gpu   # con scheda NVIDIA: scarica più di 1 GB di librerie
-   uv sync --extra whisper       # senza: più leggero, ma lento e meno preciso
-   ```
-
-2. In `config.py` metti `TRANSCRIPTION_BACKEND = "whisper"`.
-3. Avvia come al solito. La prima volta scarica anche il modello.
+| | Windows | Mac e Linux |
+|---|---|---|
+| **Con scheda NVIDIA** (scarica più di 1 GB) | `.\avvia.bat whisper-gpu` | `sh avvia.command whisper-gpu` |
+| **Senza scheda** (lento e meno preciso) | `.\avvia.bat whisper` | `sh avvia.command whisper` |
 
 Con la scheda NVIDIA usa il modello `turbo`, senza usa `small`: si cambia con `WHISPER_MODEL_SIZE`. Non serve installare CUDA, bastano i driver aggiornati della scheda.
 

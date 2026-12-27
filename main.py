@@ -1,4 +1,6 @@
-from config import INPUT_DIR, INPUT_AUDIO_DIR, OUTPUT_DIR, AUDIO_EXTENSIONS, VIDEO_EXTENSIONS
+import sys
+
+from config import INPUT_DIR, INPUT_AUDIO_DIR, OUTPUT_DIR, AUDIO_EXTENSIONS, VIDEO_EXTENSIONS, TRANSCRIPTION_BACKEND
 from api_pool import ask_api_key, load_api_keys, create_api_pool
 from cache import PartCache
 from transcriber import transcribe_audio
@@ -15,6 +17,8 @@ def main():
     INPUT_AUDIO_DIR.mkdir(exist_ok=True)
     INPUT_DIR.mkdir(exist_ok=True)
     OUTPUT_DIR.mkdir(exist_ok=True)
+
+    backend = "whisper" if "--whisper" in sys.argv else TRANSCRIPTION_BACKEND
 
     # --- FASE 0: Trascrizione audio → testo ---
     sources: list = sorted(f for f in INPUT_AUDIO_DIR.iterdir() if f.is_file() and not f.name.startswith("."))
@@ -33,7 +37,7 @@ def main():
                 continue
             try:
                 print(f"Trascrizione: {audio.name}...")
-                text = transcribe_audio(audio, pool)
+                text = transcribe_audio(audio, pool, backend)
                 transcript_path.write_text(text, encoding="utf-8")
                 PartCache(f"trascrizione_{audio.stem}").clear()
                 print(f"Trascrizione salvata: {transcript_path.name}")
