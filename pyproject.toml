@@ -9,5 +9,13 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Trascrizione locale, facoltativa: scarica anche PyTorch (pesante). Si installa con: uv sync --extra whisper
-whisper = ["openai-whisper"]
+# Trascrizione sul proprio computer, facoltativa. Chi usa Gemini non scarica niente di tutto questo.
+# av < 19: con la 19 faster-whisper 1.2 non riesce ad aprire i file
+whisper = ["faster-whisper>=1.2", "av<19"]           # sul processore: uv sync --extra whisper
+whisper-gpu = [                                      # con scheda NVIDIA: uv sync --extra whisper-gpu
+    "faster-whisper>=1.2",
+    "av<19",
+    # librerie di calcolo NVIDIA (pesanti). cuBLAS è fissato: la 12.9.3 non esiste per Windows
+    "nvidia-cublas-cu12==12.9.2.10; sys_platform != 'darwin'",
+    "nvidia-cudnn-cu12>=9.28,<10; sys_platform != 'darwin'",
+]

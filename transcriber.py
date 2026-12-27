@@ -4,10 +4,14 @@ Modulo di trascrizione audio → testo.
 Espone un'unica funzione pubblica `transcribe_audio()` che delega al backend
 configurato in config.TRANSCRIPTION_BACKEND:
   - "gemini"  : upload su Google Files API + trascrizione con Gemini (predefinito)
-  - "whisper" : trascrizione locale con openai-whisper, da installare a parte (nessun dato inviato)
+  - "whisper" : trascrizione locale con faster-whisper, da installare a parte (nessun dato inviato)
 """
 
+import ctypes
+import importlib.util
+import os
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -34,34 +38,79 @@ _whisper_model = None
 # Backend Whisper
 # ---------------------------------------------------------------------------
 
+def _load_nvidia_libraries() -> bool:
+    """
+    Carica cuBLAS e cuDNN installati con l'extra whisper-gpu, così non serve configurare il sistema.
+
+    Ritorna False se mancano: senza questo controllo Whisper si chiuderebbe di colpo a metà lavoro.
+    """
+    windows = sys.platform == "win32"
+    names = ["cublas64_12.dll", "cudnn64_9.dll"] if windows else ["libcublas.so.12", "libcudnn.so.9"]
+    spec = importlib.util.find_spec("nvidia")
+    roots = [Path(p) for p in spec.submodule_search_locations] if spec else []
+    folders = [d for root in roots for d in root.glob("*/bin" if windows else "*/lib")]
+    if windows:
+        for folder in folders:
+            os.add_dll_directory(str(folder))
+        os.environ["PATH"] = os.pathsep.join([*map(str, folders), os.environ.get("PATH", "")])
+    try:
+        for name in names:
+            path = next((d / name for d in folders if (d / name).exists()), name)   # altrimenti quella di sistema
+            ctypes.CDLL(str(path)) if windows else ctypes.CDLL(str(path), mode=ctypes.RTLD_GLOBAL)
+        return True
+    except OSError:
+        return False
+
+
 def _get_whisper_model():
-    """Carica il modello Whisper in memoria (operazione lenta, eseguita una volta sola)."""
+    """Carica il modello Whisper (una volta sola), sulla scheda NVIDIA se si può, altrimenti sul processore."""
     global _whisper_model
     if _whisper_model is None:
         try:
-            import whisper
+            import ctranslate2
+            from faster_whisper import BatchedInferencePipeline, WhisperModel
         except ImportError:
             raise ImportError(
-                "Il pacchetto 'openai-whisper' non è installato.\n"
-                "Installa con: uv sync --extra whisper\n"
+                "Whisper non è installato.\n"
+                "Con scheda NVIDIA:  uv sync --extra whisper-gpu\n"
+                "Senza:              uv sync --extra whisper\n"
                 "Oppure usa Gemini: TRANSCRIPTION_BACKEND = \"gemini\" in config.py."
             )
-        print(f"Caricamento modello Whisper '{WHISPER_MODEL_SIZE}' (solo al primo avvio)...")
-        _whisper_model = whisper.load_model(WHISPER_MODEL_SIZE)
+        gpu = ctranslate2.get_cuda_device_count() > 0
+        if gpu and not _load_nvidia_libraries():
+            print("   [Whisper] Scheda NVIDIA trovata, ma mancano le sue librerie: uso il processore, molto più lento.\n"
+                  "             Per usare la scheda: uv sync --extra whisper-gpu")
+            gpu = False
+        size = ("turbo" if gpu else "small") if WHISPER_MODEL_SIZE == "auto" else WHISPER_MODEL_SIZE
+        print(f"   [Whisper] Carico il modello '{size}' {'sulla scheda NVIDIA' if gpu else 'sul processore'} "
+              "(la prima volta lo scarica)...")
+        if gpu:
+            _whisper_model = BatchedInferencePipeline(WhisperModel(size, device="cuda", compute_type="float16"))
+        else:
+            _whisper_model = WhisperModel(size, device="cpu", compute_type="int8")
     return _whisper_model
 
 
 def transcribe_with_whisper(audio_path: Path) -> str:
     """
-    Trascrive un file audio localmente con Whisper.
+    Trascrive un file audio o video localmente con Whisper, senza inviare la registrazione a nessuno.
 
-    Non invia dati a server esterni. A differenza di Gemini, richiede ffmpeg installato nel sistema.
     Ritorna il testo trascritto come stringa.
     """
     model = _get_whisper_model()
     print(f"   [Whisper] Trascrizione locale di '{audio_path.name}'...")
-    result = model.transcribe(str(audio_path), language=WHISPER_LANGUAGE)
-    return result["text"]
+    segments, info = model.transcribe(str(audio_path), language=WHISPER_LANGUAGE, vad_filter=True)
+    texts, next_step = [], 10
+    for segment in segments:            # la trascrizione avviene qui, un pezzo alla volta
+        texts.append(segment.text.strip())
+        percent = 100 * segment.end / info.duration if info.duration else 0
+        if percent >= next_step:
+            print(f"   [Whisper] {int(percent)}%")
+            next_step = percent + 10
+    text = " ".join(texts).strip()
+    if not text:
+        raise RuntimeError("nel file non si sente nessuno parlare")
+    return text
 
 
 # ---------------------------------------------------------------------------

@@ -43,13 +43,19 @@ Ogni modello ha una quota giornaliera separata: per questo le tre fasi ne usano 
 
 ### Trascrivere sul proprio computer con Whisper
 
-Serve solo se non vuoi mandare la registrazione a Google. È pesante da scaricare e lento senza una buona scheda grafica, e richiede [ffmpeg](https://ffmpeg.org/) installato. Gli appunti li scrive comunque Gemini, quindi il testo della trascrizione viene inviato.
+Utile se hai una **scheda NVIDIA** o se non vuoi mandare la registrazione a Google. Gli appunti li scrive comunque Gemini, quindi la chiave serve lo stesso e il testo della trascrizione viene inviato.
 
-```bash
-uv sync --extra whisper
-```
+1. Apri il terminale nella cartella del programma e scrivi **una** di queste righe:
 
-Poi metti `TRANSCRIPTION_BACKEND = "whisper"` in `config.py` e avvia con `uv run --extra whisper main.py`.
+   ```bash
+   uv sync --extra whisper-gpu   # con scheda NVIDIA: scarica più di 1 GB di librerie
+   uv sync --extra whisper       # senza: più leggero, ma lento e meno preciso
+   ```
+
+2. In `config.py` metti `TRANSCRIPTION_BACKEND = "whisper"`.
+3. Avvia come al solito. La prima volta scarica anche il modello.
+
+Con la scheda NVIDIA usa il modello `turbo`, senza usa `small`: si cambia con `WHISPER_MODEL_SIZE`. Non serve installare CUDA, bastano i driver aggiornati della scheda.
 
 ## Com'è fatto
 
