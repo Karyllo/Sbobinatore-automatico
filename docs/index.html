@@ -20,8 +20,9 @@
   <section>
     <h2><span>1</span> La tua chiave Google</h2>
     <p>È gratuita: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">creala qui</a>, copiala e incollala.</p>
-    <input id="chiave" type="password" autocomplete="off" spellcheck="false" placeholder="Incolla la chiave" aria-label="Chiave Google">
-    <label class="spunta"><input id="ricorda" type="checkbox"> Ricordala su questo computer (non farlo su un computer condiviso)</label>
+    <div id="chiavi"></div>
+    <p><button id="altra" class="link">Aggiungi un'altra chiave</button> <small id="nota-chiavi" hidden>Il limite al giorno è per progetto Google: ha senso solo con chiavi di progetti o account diversi.</small></p>
+    <label class="spunta"><input id="ricorda" type="checkbox"> Ricorda su questo computer (non farlo su un computer condiviso)</label>
   </section>
 
   <section>
@@ -71,7 +72,7 @@
     <p><b>Molte lezioni insieme?</b> La chiave gratuita ha un limite al giorno. Quando finisce, la pagina si ferma e il giorno dopo, dalle 9, riparte dal punto giusto.</p>
     <p><b>Privacy.</b> Il file resta sul tuo computer. A Google va solo l'audio, per trascriverlo, poi il testo. Con la chiave gratuita Google può usare questi contenuti per migliorare i suoi prodotti: controlla di avere il permesso di usare la registrazione.</p>
     <p>Meglio con Chrome o Edge aggiornati. Se qualcosa non va, c'è la <a href="https://github.com/Karyllo/Sbobinatore-automatico" target="_blank" rel="noopener noreferrer">versione da scaricare</a>. L'audio si legge con <a href="https://github.com/Vanilagy/mediabunny" target="_blank" rel="noopener noreferrer">Mediabunny</a> (licenza MPL-2.0).</p>
-    <p><button id="pulisci" class="link">Cancella da questo browser la chiave e i pezzi salvati</button></p>
+    <p><button id="pulisci" class="link">Cancella da questo browser le chiavi e i pezzi salvati</button></p>
   </footer>
 </main>
 </body>

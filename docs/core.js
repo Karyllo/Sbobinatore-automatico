@@ -42,18 +42,20 @@ const attendi = (ms, segnale) => new Promise((ok, no) => {
 });
 
 export class Gemini {
-  constructor({ chiave, base = "https://generativelanguage.googleapis.com", segnale, avvisa = () => {}, dormi = attendi, prendi = (...a) => fetch(...a) }) {
-    Object.assign(this, { chiave, base, segnale, avvisa, dormi, prendi });
-    this.finiti = new Map();          // modelli da non richiamare: nome → "quota" | "modello"
+  constructor({ chiavi, base = "https://generativelanguage.googleapis.com", segnale, avvisa = () => {}, dormi = attendi, prendi = (...a) => fetch(...a) }) {
+    Object.assign(this, { chiavi, base, segnale, avvisa, dormi, prendi });
+    this.finiti = new Map();          // "modello|numero della chiave" da non richiamare → "quota" | "modello"
+    this.rifiutate = new Set();       // numeri delle chiavi che Google non accetta
+    this.giro = 0;
   }
 
-  async chiama(modello, parti, config, secondi = 300) {
+  async chiama(chiave, modello, parti, config, secondi = 300) {
     let r, corpo;
     const limite = AbortSignal.timeout(secondi * 1000);
     try {
       r = await this.prendi(`${this.base}/v1beta/models/${modello}:generateContent`, {
         method: "POST",
-        headers: { "content-type": "application/json", ...(this.chiave ? { "x-goog-api-key": this.chiave } : {}) },
+        headers: { "content-type": "application/json", ...(chiave ? { "x-goog-api-key": chiave } : {}) },
         body: JSON.stringify({ contents: [{ role: "user", parts: parti }], generationConfig: config, safetySettings: SICUREZZA }),
         signal: this.segnale ? AbortSignal.any([this.segnale, limite]) : limite,
       });
@@ -72,31 +74,53 @@ export class Gemini {
     return { testo, fine: c?.finishReason };
   }
 
-  // Prova i modelli in ordine: quota finita o modello ritirato → si passa al successivo senza contare un tentativo.
+  // Combinazioni ancora utilizzabili: prima il modello principale con tutte le chiavi, poi la riserva. A ogni giro si parte
+  // da una chiave diversa, così il lavoro si divide.
+  vive(modelli) {
+    const n = this.chiavi.length, da = this.giro++ % n;
+    const giro = this.chiavi.map((_, i) => (da + i) % n).filter((k) => !this.rifiutate.has(k));
+    if (!giro.length) throw new ErroreGemini(n > 1 ? "Google non accetta nessuna di queste chiavi: controlla di averle copiate tutte intere."
+      : "Google non accetta questa chiave: controlla di averla copiata tutta.", "chiave");
+    return modelli.flatMap((m) => giro.map((k) => [m, k])).filter(([m, k]) => !this.finiti.has(`${m}|${k}`));
+  }
+
+  // Quota finita, chiave rifiutata o modello ritirato → si passa alla combinazione dopo senza contare un tentativo.
   // `alterna`: i modelli si danno il cambio a ogni errore; altrimenti la riserva entra solo negli ultimi due tentativi.
   async conRitenti(modelli, tentativi, cosa, prova, alterna = false) {
+    const quale = (k) => (this.chiavi.length > 1 ? ` (chiave ${k + 1})` : "");
     let ultimo = "";
     for (let n = 0; n < tentativi;) {
-      const vivi = modelli.filter((m) => !this.finiti.has(m));
-      if (!vivi.length) {
-        if (modelli.some((m) => this.finiti.get(m) === "quota")) throw new ErroreGemini(MSG_QUOTA, "quota");
+      const vive = this.vive(modelli);
+      if (!vive.length) {
+        if ([...this.finiti].some(([c, t]) => t === "quota" && modelli.includes(c.split("|")[0]))) throw new ErroreGemini(MSG_QUOTA, "quota");
         throw new ErroreGemini(`I modelli ${modelli.join(" e ")} non esistono più: vanno aggiornati in config.js.`, "modello");
       }
-      const m = alterna ? vivi[n % vivi.length] : n >= tentativi - 2 ? vivi.at(-1) : vivi[0];
+      const nomi = [...new Set(vive.map(([m]) => m))];
+      const scelto = alterna ? nomi[n % nomi.length] : n >= tentativi - 2 ? nomi.at(-1) : nomi[0];
+      const [m, k] = vive.find(([x]) => x === scelto);
       try {
-        return await prova(m);
+        return await prova(m, this.chiavi[k]);
       } catch (e) {
         this.segnale?.throwIfAborted();
-        if (e.tipo === "chiave") throw new ErroreGemini("Google non accetta questa chiave: controlla di averla copiata tutta.", "chiave");
-        if (e.tipo === "quota" || e.tipo === "modello") {
-          if (!this.finiti.has(m)) this.avvisa(`${m}: ${e.tipo === "quota" ? "quota di oggi finita" : "modello non più disponibile"}.`);
-          this.finiti.set(m, e.tipo);
+        if (e.tipo === "chiave") {
+          if (this.chiavi.length > 1 && !this.rifiutate.has(k)) this.avvisa(`Google non accetta la chiave ${k + 1}: continuo con le altre.`);
+          this.rifiutate.add(k);
+          continue;
+        }
+        if (e.tipo === "quota") {
+          if (!this.finiti.has(`${m}|${k}`)) this.avvisa(`${m}${quale(k)}: quota di oggi finita.`);
+          this.finiti.set(`${m}|${k}`, "quota");
+          continue;
+        }
+        if (e.tipo === "modello") {
+          this.avvisa(`${m}: modello non più disponibile.`);
+          this.chiavi.forEach((_, i) => this.finiti.set(`${m}|${i}`, "modello"));
           continue;
         }
         ultimo = e.message;
         if (++n >= tentativi) break;
         const s = e.tipo === "minuto" ? 10 + 20 * n : 8 * n;
-        this.avvisa(`${cosa}: ${ultimo.slice(0, 120)} Riprovo tra ${s} secondi.`);
+        this.avvisa(`${cosa}${quale(k)}: ${ultimo.slice(0, 120)} Riprovo tra ${s} secondi.`);
         await this.dormi(s * 1000, this.segnale);
       }
     }
@@ -104,10 +128,10 @@ export class Gemini {
   }
 
   trascrivi(base64, mime, lingua, cosa) {
-    return this.conRitenti(MODELLI.trascrizione, 6, cosa, async (m) => {
+    return this.conRitenti(MODELLI.trascrizione, 6, cosa, async (m, chiave) => {
       const dedicato = m.includes("transcribe");      // fatti apposta: niente prompt né ragionamento
       const audio = { inlineData: { mimeType: mime, data: base64 } };
-      const r = await this.chiama(m, dedicato ? [audio] : [audio, { text: PROMPT[lingua].transcriber }],
+      const r = await this.chiama(chiave, m, dedicato ? [audio] : [audio, { text: PROMPT[lingua].transcriber }],
         { temperature: 0, maxOutputTokens: 65536, ...(dedicato ? {} : { thinkingConfig: { thinkingLevel: "LOW" } }) });
       if (r.fine === "MAX_TOKENS") throw new ErroreGemini("trascrizione troncata.", "altro");
       if (!r.testo.trim()) {
@@ -124,8 +148,8 @@ export class Gemini {
     const dopo = i < blocchi.length - 1 ? blocchi[i + 1].split(" ").slice(0, PAROLE_CONTESTO).join(" ") : "Fine";
     const testo = riempi(PROMPT[lingua].refiner, { previous_context: prima, current_chunk: blocchi[i], next_context: dopo });
     try {
-      return await this.conRitenti([MODELLI.pulizia], 3, `Pulizia del blocco ${i + 1}`, async (m) => {
-        const r = await this.chiama(m, [{ text: testo }], { temperature: 0.1, maxOutputTokens: 8192 }, 180);
+      return await this.conRitenti([MODELLI.pulizia], 3, `Pulizia del blocco ${i + 1}`, async (m, chiave) => {
+        const r = await this.chiama(chiave, m, [{ text: testo }], { temperature: 0.1, maxOutputTokens: 8192 }, 180);
         if (r.testo.split(/\s+/).length < 0.5 * blocchi[i].split(" ").length) throw new ErroreGemini("testo accorciato.", "altro");
         return r.testo;
       });
@@ -139,8 +163,8 @@ export class Gemini {
   appunti(blocco, i, totale, lingua) {
     const testo = riempi(PROMPT[lingua].notes_generator, { chunk_text: blocco, part_number: i + 1, total_parts: totale })
       + "\n\nIMPORTANTE: Usa titoli, sottotitoli e vai a capo spesso.";
-    return this.conRitenti(MODELLI.appunti, 5, `Appunti, blocco ${i + 1}`, async (m) => {
-      const r = await this.chiama(m, [{ text: testo }],
+    return this.conRitenti(MODELLI.appunti, 5, `Appunti, blocco ${i + 1}`, async (m, chiave) => {
+      const r = await this.chiama(chiave, m, [{ text: testo }],
         { temperature: 0.3, topP: 0.95, maxOutputTokens: 65536, thinkingConfig: { thinkingLevel: "HIGH" } }, 420);
       if (!r.testo.trim()) throw new ErroreGemini("risposta vuota.", "altro");
       if (r.fine === "MAX_TOKENS") throw new ErroreGemini("risposta troncata.", "altro");

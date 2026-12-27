@@ -6,7 +6,7 @@ Dalla registrazione di una lezione (audio **o video**) agli appunti in Markdown,
 
 ## Dal browser, senza installare niente (versione di prova)
 
-Apri **[karyllo.github.io/Sbobinatore-automatico](https://karyllo.github.io/Sbobinatore-automatico/)**, incolla la chiave, trascina le registrazioni (anche una cartella intera) e scarica gli appunti. Meglio con Chrome o Edge aggiornati; la scheda deve restare aperta mentre lavora. I file della pagina sono in `docs/`.
+Apri **[karyllo.github.io/Sbobinatore-automatico](https://karyllo.github.io/Sbobinatore-automatico/)**, incolla la chiave (o più di una, se ne hai di account Google diversi), trascina le registrazioni (anche una cartella intera) e scarica gli appunti. Meglio con Chrome o Edge aggiornati; la scheda deve restare aperta mentre lavora. I file della pagina sono in `docs/`.
 
 Se non va, o se vuoi usare Whisper, segui le istruzioni qui sotto.
 

@@ -6,7 +6,18 @@ import { base, daInput, daTrascinamento, eTesto, filtra, zip } from "./file.js";
 const $ = (id) => document.getElementById(id);
 // Solo per le prove sul proprio computer: /?prova passa da prove/server.py, che aggiunge la chiave da sé.
 const PROVA = ["localhost", "127.0.0.1"].includes(location.hostname) && new URLSearchParams(location.search).has("prova");
-const IN_PARALLELO = 3;
+let inParallelo = 3;
+const campi = () => [...$("chiavi").children];
+const chiavi = () => [...new Set(campi().flatMap((c) => c.value.trim().split(/[\s,;]+/)).filter(Boolean))];
+function campo(valore = "") {
+  const c = Object.assign(document.createElement("input"), { type: "password", autocomplete: "off", spellcheck: false, value: valore, disabled: PROVA,
+    placeholder: PROVA ? "Prova locale: la chiave non serve" : campi().length ? `Chiave ${campi().length + 1}` : "Incolla la chiave" });
+  c.setAttribute("aria-label", `Chiave Google ${campi().length + 1}`);
+  c.addEventListener("input", pronto);
+  $("chiavi").append(c);
+  $("nota-chiavi").hidden = campi().length < 2;
+  return c;
+}
 let controllo = null, schermo = null;
 // una voce per file: {file, cartella, nome, stato, classe, testo, appunti, completa}
 let coda = [], mostrata = null;
@@ -52,7 +63,7 @@ function passo(nome, fatti, totale, nota) {
   li.querySelector("i").textContent = nota ?? `${Math.floor(fatti)} di ${totale}`;
 }
 const minuti = (s) => { const m = Math.round(s / 60); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : m ? `${m} min` : `${Math.round(s)} secondi`; };
-function pronto() { $("avvia").disabled = !!controllo || !coda.some((v) => !v.completa) || !(PROVA || $("chiave").value.trim()); }
+function pronto() { $("avvia").disabled = !!controllo || !coda.some((v) => !v.completa) || !(PROVA || chiavi().length); }
 function aggiungi(voci, daCartella) {
   if (controllo) return;
   const buone = filtra(voci, daCartella), chi = (v) => [v.cartella, v.file.name, v.file.size].join("|"), gia = new Set(coda.map(chi));
@@ -101,7 +112,7 @@ async function trascrivi(g, lingua, file) {
   segna();
   let fila = Promise.resolve();                 // l'audio si prepara un pezzo alla volta, le richieste vanno insieme
   const firma = [file.name, file.size, file.lastModified, lingua, MODELLI.trascrizione[0]];
-  const esiti = await insieme(audio.pezzi, IN_PARALLELO, async ([da, a], i) => {
+  const esiti = await insieme(audio.pezzi, inParallelo, async ([da, a], i) => {
     const testo = await unaVolta(["trascrizione", ...firma, da, a], async () => {
       g.segnale.throwIfAborted();
       const turno = fila.catch(() => {}).then(() => { g.segnale.throwIfAborted(); return audio.pezzo(i, (p) => { quota[i] = p / 2; segna(); }); });
@@ -130,7 +141,7 @@ async function lavora(v, g, lingua) {
   if (!n) throw new Error("La trascrizione è vuota.");
   let fatti = 0;
   passo("pulizia", 0, n);
-  const puliti = await insieme(blocchi, IN_PARALLELO, async (b, i) => {
+  const puliti = await insieme(blocchi, inParallelo, async (b, i) => {
     const r = await unaVolta(["pulizia", lingua, MODELLI.pulizia, PROMPT[lingua].refiner, blocchi[i - 1] ?? "", b, blocchi[i + 1] ?? ""], () => g.pulisci(blocchi, i, lingua));
     passo("pulizia", ++fatti, n);
     return r;
@@ -140,7 +151,7 @@ async function lavora(v, g, lingua) {
 
   fatti = 0;
   passo("appunti", 0, n);
-  const esiti = await insieme(puliti, IN_PARALLELO, async ({ ok: b }, i) => {
+  const esiti = await insieme(puliti, inParallelo, async ({ ok: b }, i) => {
     g.segnale.throwIfAborted();
     const r = await unaVolta(["appunti", lingua, MODELLI.appunti[0], PROMPT[lingua].notes_generator, b, i, n], () => g.appunti(b, i, n, lingua));
     passo("appunti", ++fatti, n);
@@ -155,7 +166,8 @@ async function lavora(v, g, lingua) {
 
 async function avvia() {
   controllo = new AbortController();
-  const lingua = $("lingua").value, chiave = $("chiave").value.trim();
+  const lingua = $("lingua").value, mie = chiavi();
+  inParallelo = Math.min(3 * Math.max(1, mie.length), 6);
   $("lavoro").hidden = false; $("ferma").hidden = false; $("diario").textContent = "";
   messaggio(""); tieniAcceso();
   const orologio = setInterval(() => {
@@ -164,10 +176,10 @@ async function avvia() {
   }, 1000);
   if (!PROVA) {
     localStorage.removeItem("sbobinatore-chiave");
-    ($("ricorda").checked ? localStorage : sessionStorage).setItem("sbobinatore-chiave", chiave);
+    ($("ricorda").checked ? localStorage : sessionStorage).setItem("sbobinatore-chiave", mie.join("\n"));
   }
   // uno solo per tutta la coda: ricorda i modelli che oggi hanno finito la quota
-  const g = new Gemini({ chiave, segnale: controllo.signal, avvisa: scrivi, ...(PROVA ? { chiave: "", base: "/google" } : {}) });
+  const g = new Gemini({ chiavi: mie, segnale: controllo.signal, avvisa: scrivi, ...(PROVA ? { chiavi: [""], base: "/google" } : {}) });
   const lavori = coda.filter((v) => !v.completa);
   let fatte = 0, stop = "";
   for (const [i, v] of lavori.entries()) {
@@ -201,10 +213,10 @@ async function avvia() {
 }
 
 // ---------------------------------------------------------------- eventi
-$("chiave").value = localStorage.getItem("sbobinatore-chiave") ?? sessionStorage.getItem("sbobinatore-chiave") ?? "";
+for (const k of (localStorage.getItem("sbobinatore-chiave") ?? sessionStorage.getItem("sbobinatore-chiave") ?? "").split("\n")) campo(k);
+$("altra").hidden = PROVA;
+$("altra").addEventListener("click", () => campo().focus());
 $("ricorda").checked = !!localStorage.getItem("sbobinatore-chiave");
-if (PROVA) { $("chiave").placeholder = "Prova locale: la chiave non serve"; $("chiave").disabled = true; }
-$("chiave").addEventListener("input", pronto);
 for (const [id, cartella] of [["file", false], ["cartella", true]])
   $(id).addEventListener("change", (e) => { aggiungi(daInput(e.target.files), cartella); e.target.value = ""; });
 $("scegli-cartella").addEventListener("click", () => $("cartella").click());
@@ -224,7 +236,7 @@ $("pulisci").addEventListener("click", async () => {
   if (controllo) return;
   localStorage.removeItem("sbobinatore-chiave"); sessionStorage.removeItem("sbobinatore-chiave");
   await nelDb("readwrite", (s) => s.clear());
-  $("chiave").value = ""; $("ricorda").checked = false; $("pulisci").textContent = "Cancellato."; pronto();
+  $("chiavi").replaceChildren(); campo(); $("ricorda").checked = false; $("pulisci").textContent = "Cancellato."; pronto();
 });
 window.addEventListener("beforeunload", (e) => { if (controllo) e.preventDefault(); });
 document.addEventListener("visibilitychange", () => { if (controllo && !document.hidden) tieniAcceso(); });
