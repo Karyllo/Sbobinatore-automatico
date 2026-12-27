@@ -3,12 +3,12 @@ import random
 
 from google.genai import types
 
-from api_pool import is_daily_quota_error, is_quota_error, new_client, safe_api_call
+from api_pool import is_daily_quota_error, is_missing_model_error, is_quota_error, new_client, safe_api_call
 from config import (
     MAX_REFINER_RETRIES, MAX_NOTES_RETRIES,
     CONTEXT_WINDOW_WORDS, SAFETY_SETTINGS,
     MODEL_REFINER, MODEL_NOTES,
-    PROMPT_REFINER, PROMPT_NOTES_GENERATOR, DAILY_QUOTA_MESSAGE,
+    PROMPT_REFINER, PROMPT_NOTES_GENERATOR, DAILY_QUOTA_MESSAGE, MISSING_MODEL_MESSAGE,
 )
 
 
@@ -54,6 +54,9 @@ def refine_chunk(args: tuple):
                 print(f"      -> [Refine] Blocco {part_number} ok (Gemini Lite)")
                 return i, text
 
+            if error and is_missing_model_error(error):
+                print(f"      -> [Refine] Attenzione: {MISSING_MODEL_MESSAGE.format(model=MODEL_REFINER)}")
+                break
             print(f"      -> [Refine] Errore blocco {part_number}: {error}")
             time.sleep(2)
 
@@ -120,6 +123,8 @@ def generate_notes_chunk(args: tuple):
             if error and is_daily_quota_error(error):
                 api_pool[api_key]['exhausted'] = True
                 continue
+            if error and is_missing_model_error(error):
+                return i, Exception(MISSING_MODEL_MESSAGE.format(model=MODEL_NOTES))
             if error and is_quota_error(error):
                 wait = 30 + (attempt * 20)
                 print(f"      -> [Thinking] Troppe richieste al minuto, attendo {wait}s...")

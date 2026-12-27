@@ -92,3 +92,8 @@ def is_quota_error(error: str) -> bool:
 def is_daily_quota_error(error: str) -> bool:
     """Quota giornaliera finita: riprovare tra un minuto non serve, torna il giorno dopo."""
     return is_quota_error(error) and "perday" in error.lower().replace("_", "").replace(" ", "")
+
+
+def is_missing_model_error(error: str) -> bool:
+    """Modello ritirato da Google, o nome scritto male in config.py."""
+    return "404" in error and "models/" in error

@@ -4,9 +4,21 @@ Dalla registrazione di una lezione (audio **o video**) agli appunti in Markdown,
 
 **Non devi installare niente prima.** Python e il resto si scaricano da soli al primo avvio, e solo quello che serve. Ti serve una chiave gratuita di Google, che si crea su [aistudio.google.com/apikey](https://aistudio.google.com/apikey).
 
+## Come si apre il terminale
+
+Il terminale è una finestra in cui scrivi un comando e premi Invio.
+
+- **Windows:** apri in Esplora file la cartella in cui vuoi lavorare, clicca sulla barra in alto con il percorso, scrivi `powershell` e premi Invio.
+- **Mac:** premi Cmd + Spazio, scrivi `Terminale` e premi Invio. Poi scrivi `cd`, uno spazio, trascina la cartella dentro la finestra e premi Invio.
+- **Linux:** tasto destro dentro la cartella → «Apri nel terminale».
+
+Per **installare** aprilo nella cartella in cui vuoi mettere il programma, per esempio Documenti. Per **aggiornare e avviare** aprilo nella cartella `Sbobinatore-automatico`.
+
 ## Installazione da terminale
 
-**Windows** (PowerShell):
+Scrivi una riga alla volta e premi Invio dopo ognuna.
+
+**Windows:**
 
 ```powershell
 git clone https://github.com/Karyllo/Sbobinatore-automatico.git
@@ -22,23 +34,23 @@ cd Sbobinatore-automatico
 sh avvia.command
 ```
 
-Al primo avvio incolla la chiave quando te la chiede. Fatto.
+Al primo avvio incolla la chiave quando te la chiede (su Windows si incolla con il tasto destro). Fatto.
 
-Se il terminale dice che `git` non esiste: su Windows scrivi `winget install --id Git.Git -e`, poi chiudi e riapri il terminale; su Mac scrivi `xcode-select --install`.
+Se il terminale dice che `git` non esiste: su Windows scrivi `winget install --id Git.Git -e`, poi chiudi e riapri il terminale; su Mac scrivi `xcode-select --install`; su Ubuntu e Debian `sudo apt install git`.
 
 ## Aggiornamento da terminale
 
-Apri il terminale nella cartella del programma e scrivi:
+Nella cartella `Sbobinatore-automatico` scrivi:
 
 ```bash
 git pull
 ```
 
-Poi avvia come al solito. Chiave, trascrizioni e appunti restano al loro posto.
+Poi avvia come al solito: se servono librerie nuove le scarica da solo. Chiave, trascrizioni e appunti restano al loro posto.
 
-Se dice che hai modifiche locali (per esempio in `config.py`), scrivi `git stash` e ripeti `git pull`: le tue modifiche vengono messe da parte, non cancellate.
+Se dice che hai modifiche locali ("local changes"), scrivi `git stash` e ripeti `git pull`. Le tue modifiche a `config.py` vengono messe da parte: se ti servono ancora, rifalle nel file nuovo.
 
-**Se avevi la versione di prima, che installava Whisper:** dopo `git pull` scrivi una volta `uv sync`, che toglie quello che non serve più.
+**Se avevi la versione di prima, che installava Whisper:** puoi scrivere una volta `uv sync`, che lo toglie e libera spazio. Non è obbligatorio.
 
 ## Senza terminale
 
@@ -48,7 +60,7 @@ Per aggiornare, scarica lo ZIP nuovo e copia nella cartella nuova `.env`, `input
 
 ## Uso
 
-1. Metti la registrazione nella cartella `input_audio`.
+1. Metti la registrazione, audio o video, nella cartella `input_audio`.
 2. Avvia: `.\avvia.bat` su Windows, `sh avvia.command` su Mac e Linux, oppure doppio clic sullo stesso file.
 3. Trovi gli appunti in `output_appunti`.
 
@@ -73,11 +85,44 @@ Sono in `config.py`. Le più utili:
 | Parametro | Predefinito | Cosa fa |
 |---|---|---|
 | `LANGUAGE` | `"it"` | lingua degli appunti: `"it"` o `"en"` |
-| `MODEL_TRANSCRIBER` | `gemini-3.5-flash` | modello per la trascrizione |
-| `MODEL_REFINER` | `gemini-3.1-flash-lite` | modello che ripulisce il testo |
-| `MODEL_NOTES` | `gemini-4-helium` | modello che scrive gli appunti |
+| `MODEL_…` | | i modelli di Gemini: vedi sotto |
 
-Ogni modello ha una quota giornaliera separata: per questo le tre fasi ne usano tre diversi.
+### Aggiornare i modelli Gemini
+
+Google fa uscire modelli nuovi, ne ritira altri e a volte cambia i nomi. **Se tutto funziona, non cambiare niente:** un modello più nuovo non è per forza migliore, e nel piano gratuito può avere limiti più bassi di uno vecchio.
+
+**Quando serve:** se nella finestra compare `il modello … non esiste più`. Se invece leggi `503` o `high demand` il modello è solo sovraccarico: basta riprovare più tardi.
+
+**Come si fa:** prima prova `git pull`, perché il nome potrebbe essere già aggiornato. Altrimenti:
+
+1. Apri l'[elenco dei modelli](https://ai.google.dev/gemini-api/docs/models). Per un modello ritirato, guarda prima la pagina [deprecations](https://ai.google.dev/gemini-api/docs/deprecations): indica il sostituto consigliato, anche quando è cambiato solo il nome.
+2. Scegli i candidati con questa tabella:
+
+   | Riga in `config.py` | Cosa fa | Ora è | Cosa cercare |
+   |---|---|---|---|
+   | `MODEL_TRANSCRIBER` | trascrive | `gemini-transcribe-1` | uno con **`transcribe`** nel nome, senza `live` |
+   | `MODEL_TRANSCRIBER_FALLBACK` | trascrive, se il primo è occupato | `gemini-3.5-transcribe` | un altro con `transcribe`, senza `live` |
+   | `MODEL_REFINER` | ripulisce il testo | `gemini-flash-lite-latest` | di solito niente: `latest` lo aggiorna Google. Se dà problemi, uno con `flash-lite` |
+   | `MODEL_NOTES` | scrive gli appunti | `gemini-4-helium` | un modello di testo con «thinking». È la fase che conta di più per la qualità |
+
+3. Confronta i candidati su queste cose, in quest'ordine:
+   - **è gratuito?** Nella pagina del modello, alla voce **Free Tier**, deve esserci «Free of charge»;
+   - **quante richieste al giorno (RPD)?** Le vedi su [aistudio.google.com/rate-limit](https://aistudio.google.com/rate-limit) con il tuo account. Per una lezione di due ore servono circa 12 richieste per trascrivere e circa 15 per gli appunti: con un limite più basso ci vogliono più giorni;
+   - **qual è il nome esatto?** È scritto alla voce **Model code**.
+4. Apri `config.py` con un editor di testo (Blocco note va bene), sostituisci solo il nome tra virgolette e salva:
+
+   ```python
+   MODEL_NOTES   = "nome-del-modello-nuovo"
+   ```
+
+5. Prova con una registrazione corta e confronta il risultato con appunti fatti prima. Se è peggio, rimetti il nome vecchio (se esiste ancora) o prova un altro candidato.
+
+**Da evitare:**
+
+- per trascrivere, i modelli generici: nelle prove `flash-lite` saltava pezzi di lezione;
+- i nomi con `image`, `tts`, `live`, `embedding`: fanno altro;
+- i nomi con `preview`: possono sparire con due settimane di preavviso;
+- lo stesso modello per appunti e pulizia: ogni modello ha una quota giornaliera separata, e così la finisci prima.
 
 ### Trascrivere sul proprio computer con Whisper
 
@@ -97,7 +142,7 @@ Con la scheda NVIDIA usa il modello `turbo`, senza usa `small`: si cambia con `W
 | File | Cosa fa |
 |---|---|
 | `main.py` | trova le registrazioni e lancia le due fasi |
-| `transcriber.py` | estrae l'audio, lo divide in pezzi da 45 minuti e lo trascrive |
+| `transcriber.py` | estrae l'audio, lo divide in pezzi da 10 minuti e lo trascrive |
 | `chunker.py` | divide la trascrizione in blocchi da circa 850 parole |
 | `workers.py` | ripulisce ogni blocco e scrive gli appunti |
 | `pipeline.py` | mette in fila i blocchi e salva il risultato |

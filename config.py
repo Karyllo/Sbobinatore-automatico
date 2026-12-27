@@ -26,8 +26,9 @@ TRANSCRIPTION_BACKEND = "gemini"
 AUDIO_EXTENSIONS = {".mp3", ".m4a", ".aac", ".wav", ".ogg", ".opus", ".flac", ".aiff", ".wma", ".qta"}
 VIDEO_EXTENSIONS = {".mp4", ".mov", ".m4v", ".mkv", ".avi", ".webm", ".wmv"}
 
-# Gemini: le lezioni lunghe si trascrivono a pezzi, altrimenti la risposta può uscire troncata
-SEGMENT_MINUTES = 45
+# Gemini trascrive a pezzi di questa durata
+SEGMENT_MINUTES = 10
+SILENCE_MARK = "[SILENZIO]"      # risposta chiesta al modello quando nel pezzo non parla nessuno (es. la pausa)
 
 # --- Impostazioni Whisper (backend "whisper") ---
 # Si usa avviando con: avvia.bat whisper-gpu (scheda NVIDIA) oppure avvia.bat whisper (processore)
@@ -37,7 +38,9 @@ WHISPER_MODEL_SIZE = "auto"
 WHISPER_LANGUAGE   = LANGUAGE   # segue automaticamente la lingua attiva
 
 # --- Impostazioni Gemini Transcriber (backend "gemini") ---
-MODEL_TRANSCRIBER = "gemini-3.5-flash"
+# Usa solo modelli con "transcribe" nel nome: quelli generici possono saltare pezzi di lezione (visto con flash-lite).
+MODEL_TRANSCRIBER = "gemini-transcribe-1"
+MODEL_TRANSCRIBER_FALLBACK = "gemini-3.5-transcribe"      # se il primo è sovraccarico o ha finito la quota
 
 # --- Parametri di elaborazione ---
 MAX_REFINER_RETRIES = 3
@@ -54,10 +57,12 @@ DAILY_QUOTA_MESSAGE = "quota giornaliera di Gemini finita: rilancia domani dopo 
 LITE_RATE_LIMIT = 30
 THINKING_RATE_LIMIT = 10
 
+MISSING_MODEL_MESSAGE = "il modello {model} non esiste più: cambialo in config.py (README, «Aggiornare i modelli Gemini»)"
+
 # ID dei modelli Gemini
 # Sul piano gratuito ogni modello ha una quota giornaliera separata: usarne uno diverso per ogni fase
 # evita che la trascrizione consumi le richieste che servono agli appunti.
-MODEL_REFINER = "gemini-3.1-flash-lite"
+MODEL_REFINER = "gemini-flash-lite-latest"      # "latest": Google lo aggiorna da solo
 MODEL_NOTES   = "gemini-4-helium"
 
 # --- Safety settings ---
@@ -82,6 +87,7 @@ RULES:
 - Separate paragraphs with a blank line whenever the topic changes or a long pause occurs
 - Do not add titles, formatting, or your own commentary
 - Return ONLY the transcribed text
+- If nobody speaks in the audio, reply only [SILENZIO]: never make up any text
 """,
         "refiner": """
 Refine this academic lecture transcript to make it more coherent and readable.
@@ -130,6 +136,7 @@ REGOLE:
 - Separa i paragrafi con una riga vuota ogni volta che cambia concetto o c'è una pausa lunga
 - Non aggiungere titoli, formattazione o commenti tuoi
 - Restituisci SOLO il testo trascritto
+- Se nell'audio non parla nessuno, rispondi solo [SILENZIO]: non inventare mai del testo
 """,
         "refiner": """
 Perfeziona questo testo di una trascrizione accademica per renderlo più coerente e leggibile.

@@ -18,14 +18,17 @@ from pathlib import Path
 
 import imageio_ffmpeg
 
-from api_pool import is_daily_quota_error, new_client
+from api_pool import is_daily_quota_error, is_missing_model_error, new_client
 from cache import PartCache
 from config import (
     DAILY_QUOTA_MESSAGE,
     SEGMENT_MINUTES,
+    SILENCE_MARK,
     WHISPER_MODEL_SIZE,
     WHISPER_LANGUAGE,
+    MISSING_MODEL_MESSAGE,
     MODEL_TRANSCRIBER,
+    MODEL_TRANSCRIBER_FALLBACK,
     PROMPT_TRANSCRIBER,
 )
 
@@ -136,6 +139,8 @@ def _extract_audio(source: Path, dst_dir: Path) -> list[Path]:
             raise RuntimeError("il file non contiene audio")
         lines = result.stderr.strip().splitlines()
         raise RuntimeError(f"file non leggibile ({lines[0] if lines else 'errore sconosciuto'})")
+    if len(parts) > 1 and parts[-1].stat().st_size < 24_000:     # avanzo di meno di 3 secondi: il modello inventerebbe
+        parts.pop()
     return parts
 
 
@@ -164,26 +169,36 @@ def transcribe_with_gemini(audio_path: Path, api_pool: dict) -> str:
                 cache.put(i, source_key, text)
             else:
                 print(f"   [Gemini] Parte {i + 1}/{len(parts)} già fatta.")
-            texts.append(text.strip())
-    return "\n\n".join(texts)
+            text = text.replace(SILENCE_MARK, "").strip()
+            if i < len(parts) - 1 and len(text.split()) < 40 * SEGMENT_MINUTES:
+                print(f"   [Gemini] Nota: nella parte {i + 1} ci sono poche parole. Normale se c'era una pausa.")
+            texts.append(text)
+    full_text = "\n\n".join(t for t in texts if t)
+    if not full_text:
+        raise RuntimeError("nel file non si sente nessuno parlare")
+    return full_text
 
 
 def _transcribe_part(part: Path, keys: list[str], max_retries: int = 5) -> str:
     """
     Upload → attesa elaborazione → trascrizione → cancellazione del file dai server Google.
 
-    Ritenta in caso di errori di rete o server sovraccarico, passando alla chiave successiva se ce n'è più di una.
+    Se un modello è sovraccarico prova subito l'altro, poi aspetta e ricomincia (con la chiave dopo, se ce n'è più di una).
     """
     from google.genai import types
 
-    exhausted: set[str] = set()     # chiavi con la quota giornaliera finita
+    options = [(k, m) for k in keys for m in (MODEL_TRANSCRIBER, MODEL_TRANSCRIBER_FALLBACK)]
+    exhausted = set()               # coppie (chiave, modello) con la quota giornaliera finita
+    missing = set()                 # modelli ritirati da Google
     last_error = ""
-    for attempt in range(max_retries + len(keys)):
-        available = [k for k in keys if k not in exhausted]
+    for attempt in range(max_retries + len(options)):
+        available = [o for o in options if o not in exhausted]
         if not available:
+            if len(missing) == 2 or (missing and MODEL_TRANSCRIBER == MODEL_TRANSCRIBER_FALLBACK):
+                raise RuntimeError("nessuno dei modelli per trascrivere esiste più: cambiali in config.py")
             raise RuntimeError(DAILY_QUOTA_MESSAGE)
-        key = available[attempt % len(available)]
-        client = new_client(key, timeout=900)
+        key, model = available[attempt % len(available)]
+        client = new_client(key)
         uploaded = None
         try:
             uploaded = client.files.upload(
@@ -191,21 +206,23 @@ def _transcribe_part(part: Path, keys: list[str], max_retries: int = 5) -> str:
                 config=types.UploadFileConfig(mime_type="audio/mp4", display_name=part.name),
             )
             _wait_for_file_active(client, uploaded)
+            audio = types.Part.from_uri(file_uri=uploaded.uri, mime_type="audio/mp4")
+            dedicated = "transcribe" in model      # fatti apposta per trascrivere: niente prompt né ragionamento
             response = client.models.generate_content(
-                model=MODEL_TRANSCRIBER,
-                contents=[
-                    types.Part.from_uri(file_uri=uploaded.uri, mime_type="audio/mp4"),
-                    PROMPT_TRANSCRIBER,
-                ],
+                model=model,
+                contents=[audio] if dedicated else [audio, PROMPT_TRANSCRIBER],
                 config=types.GenerateContentConfig(
                     temperature=0.0,
                     max_output_tokens=65536,
-                    thinking_config=types.ThinkingConfig(include_thoughts=False, thinking_level="LOW"),
+                    thinking_config=None if dedicated
+                    else types.ThinkingConfig(include_thoughts=False, thinking_level="LOW"),
                 ),
             )
             candidate = response.candidates[0] if response.candidates else None
             if candidate and candidate.finish_reason == types.FinishReason.MAX_TOKENS:
                 raise ValueError("trascrizione troncata: abbassa SEGMENT_MINUTES in config.py")
+            if dedicated and candidate and candidate.finish_reason == types.FinishReason.STOP and not response.text:
+                return SILENCE_MARK
             if not (response.text or "").strip():
                 raise ValueError("risposta vuota")
             return response.text
@@ -213,10 +230,15 @@ def _transcribe_part(part: Path, keys: list[str], max_retries: int = 5) -> str:
         except Exception as e:
             last_error = str(e)
             if is_daily_quota_error(last_error):
-                exhausted.add(key)
+                exhausted.add((key, model))
                 continue
-            wait = 15 * (attempt + 1)
-            print(f"   [Gemini] Errore: {last_error[:200]}\n   [Gemini] Riprovo tra {wait}s...")
+            if is_missing_model_error(last_error):
+                print(f"   [Gemini] Attenzione: {MISSING_MODEL_MESSAGE.format(model=model)}")
+                exhausted.update((k, model) for k in keys)
+                missing.add(model)
+                continue
+            wait = 3 if attempt == 0 else 15 * attempt
+            print(f"   [Gemini] {model}: {last_error[:120]}\n   [Gemini] Riprovo tra {wait}s con l'altro modello...")
             time.sleep(wait)
         finally:
             if uploaded:
