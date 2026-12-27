@@ -37,11 +37,12 @@ export function classifica(stato, testo) {
 }
 
 // Quanti secondi chiede di aspettare Google in un 429 ("retryDelay": "23s"); se non lo dice, 30.
-export const attesaChiesta = (corpo) => Math.min(90, Math.max(5, Math.ceil(Number(corpo.match(/"retryDelay":\s*"([\d.]+)s"/)?.[1] ?? 30))));
+export const attesaChiesta = (corpo) => Math.min(90, Math.max(5, Math.ceil(Number((corpo.match(/"retryDelay":\s*"([\d.]+)s"/) ?? corpo.match(/retry in ([\d.]+)s/))?.[1] ?? 30))));
 
 // "GenerateContentInputTokensPerModelPerMinute…" → che cosa è finito, detto in italiano.
 export function qualeLimite(corpo) {
-  const id = corpo.match(/"quotaId":\s*"([^"]+)"/)?.[1] ?? "", valore = corpo.match(/"quotaValue":\s*"(\d+)"/)?.[1];
+  const breve = corpo.match(/limit: (\d+) ([\w ]+?) per /);
+  const id = corpo.match(/"quotaId":\s*"([^"]+)"/)?.[1] ?? breve?.[2] ?? "", valore = corpo.match(/"quotaValue":\s*"(\d+)"/)?.[1] ?? breve?.[1];
   const cosa = /token/i.test(id) ? "quantità di audio e testo" : /request/i.test(id) ? "numero di richieste" : "";
   return cosa ? ` (${cosa}${valore ? `, massimo ${valore}` : ""})` : "";
 }
@@ -74,30 +75,67 @@ export class Gemini {
     this.ritmi = new Map();           // "modello|chiave" → { partite, libera, passo, frenata }: vedi turno()
   }
 
-  async chiama(chiave, modello, parti, config, secondi = 300) {
-    let r, corpo;
-    const inizio = this.ora();
-    const limite = AbortSignal.timeout(secondi * 1000);
+  async richiesta(metodo, percorso, chiave, corpo, secondi) {
+    let r, testo;
+    const inizio = this.ora(), limite = AbortSignal.timeout(secondi * 1000);
     try {
-      r = await this.prendi(`${this.base}/v1beta/models/${modello}:streamGenerateContent?alt=sse`, {
-        method: "POST",
+      r = await this.prendi(`${this.base}/v1beta/${percorso}`, {
+        method: metodo,
         headers: { "content-type": "application/json", ...(chiave ? { "x-goog-api-key": chiave } : {}) },
-        body: JSON.stringify({ contents: [{ role: "user", parts: parti }], generationConfig: config, safetySettings: SICUREZZA }),
+        ...(corpo ? { body: JSON.stringify(corpo) } : {}),
         signal: this.segnale ? AbortSignal.any([this.segnale, limite]) : limite,
       });
-      corpo = await r.text();
-    } catch (e) {
+      testo = await r.text();
+    } catch {
       this.segnale?.throwIfAborted();
-      throw new ErroreGemini(limite.aborted ? `nessuna risposta in ${secondi} secondi.` : `connessione caduta dopo ${Math.round((this.ora() - inizio) / 1000)} secondi.`, "altro");
+      throw new ErroreGemini(limite.aborted ? `nessuna risposta in ${secondi} secondi.` : `connessione caduta dopo ${Math.round((this.ora() - inizio) / 1000)} secondi.`, "rete");
     }
     if (!r.ok) {
-      let msg = corpo;
-      try { msg = JSON.parse(corpo).error.message; } catch { /* resta il testo */ }
-      throw new ErroreGemini(msg.slice(0, 300), classifica(r.status, corpo), corpo);
+      let msg = testo;
+      try { msg = JSON.parse(testo).error.message; } catch { /* resta il testo */ }
+      throw new ErroreGemini(msg.slice(0, 300), classifica(r.status, testo), testo);
     }
-    const esito = leggiFlusso(corpo);
+    return testo;
+  }
+
+  // Per i lavori brevi: una richiesta sola, la risposta arriva a flusso.
+  async chiama(chiave, modello, parti, config, secondi = 300) {
+    const esito = leggiFlusso(await this.richiesta("POST", `models/${modello}:streamGenerateContent?alt=sse`, chiave,
+      { contents: [{ role: "user", parts: parti }], generationConfig: config, safetySettings: SICUREZZA }, secondi));
     if (!esito.fine) throw new ErroreGemini("risposta interrotta a metà.", "altro");
     return esito;
+  }
+
+  // Per i lavori lunghi: Google lavora per conto suo e si passa a chiedere se ha finito. Nessuna connessione resta aperta in
+  // silenzio (alcuni browser e reti la chiudono), e se un controllo cade il lavoro continua. Alla fine si cancella da Google.
+  async inSottofondo(chiave, modello, testo, config, secondi = 900) {
+    const { id } = JSON.parse(await this.richiesta("POST", "interactions", chiave,
+      { model: modello, input: testo, background: true, store: true, generation_config: config }, 60));
+    const scadenza = this.ora() + secondi * 1000;
+    try {
+      for (let cadute = 0; ;) {
+        await this.dormi(5000, this.segnale, "controllo");
+        if (this.ora() > scadenza) throw new ErroreGemini(`nessuna risposta in ${secondi / 60} minuti.`, "altro");
+        let d;
+        try {
+          d = JSON.parse(await this.richiesta("GET", `interactions/${id}`, chiave, null, 30));
+          cadute = 0;
+        } catch (e) {
+          this.segnale?.throwIfAborted();
+          if (++cadute >= 12) throw new ErroreGemini(e.message, "altro");
+          continue;
+        }
+        if (d.status === "in_progress") continue;
+        if (d.status !== "completed") {
+          const c = JSON.stringify(d.error ?? "");
+          throw new ErroreGemini(d.error?.message ?? `risposta non completa (${d.status}).`, d.error ? classifica(d.error.code === "too_many_requests" ? 429 : 0, c) : "altro", c);
+        }
+        return (d.steps ?? d.outputs ?? []).filter((p) => p.type !== "user_input" && p.type !== "thought")
+          .flatMap((p) => p.content ?? []).map((p) => p.text ?? "").join("");
+      }
+    } finally {
+      this.prendi(`${this.base}/v1beta/interactions/${id}`, { method: "DELETE", keepalive: true, headers: chiave ? { "x-goog-api-key": chiave } : {} }).catch(() => {});
+    }
   }
 
   // Combinazioni ancora utilizzabili: prima il modello principale con tutte le chiavi, poi la riserva. A ogni giro si parte
@@ -223,12 +261,10 @@ export class Gemini {
     const testo = riempi(PROMPT[lingua].notes_generator, { chunk_text: blocco, part_number: i + 1, total_parts: totale })
       + "\n\nIMPORTANTE: Usa titoli, sottotitoli e vai a capo spesso.";
     return this.conRitenti(MODELLI.appunti, 5, `Appunti, blocco ${i + 1}`, async (m, chiave) => {
-      const r = await this.chiama(chiave, m, [{ text: testo }],
-        { temperature: 0.3, topP: 0.95, maxOutputTokens: 65536, thinkingConfig: { thinkingLevel: "HIGH", includeThoughts: true } }, 420);
-      if (!r.testo.trim()) throw new ErroreGemini("risposta vuota.", "altro");
-      if (r.fine === "MAX_TOKENS") throw new ErroreGemini("risposta troncata.", "altro");
-      if (r.testo.length > 500 && r.testo.split("\n").length < 6) throw new ErroreGemini("testo senza a capo.", "altro");
-      return r.testo.trim();
+      const r = await this.inSottofondo(chiave, m, testo, { temperature: 0.3, top_p: 0.95, max_output_tokens: 65536, thinking_level: "high" });
+      if (!r.trim()) throw new ErroreGemini("risposta vuota.", "altro");
+      if (r.length > 500 && r.split("\n").length < 6) throw new ErroreGemini("testo senza a capo.", "altro");
+      return r.trim();
     });
   }
 }
