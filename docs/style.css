@@ -1,0 +1,48 @@
+:root { color-scheme: light dark; --fondo: light-dark(#f6f5f2, #191a1c); --carta: light-dark(#fff, #232528); --testo: light-dark(#23242a, #e9e8e4);
+  --tenue: light-dark(#65676f, #a3a5ab); --bordo: light-dark(#dcdad4, #3a3d42); --accento: light-dark(#1f5f4a, #7fcdb0); --su-accento: light-dark(#fff, #10231c); --errore: light-dark(#a3341f, #f0957f); }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--fondo); color: var(--testo); font: 16px/1.55 system-ui, sans-serif; }
+main { max-width: 680px; margin: 0 auto; padding: 48px 20px 64px; display: grid; gap: 20px; }
+main > * { min-width: 0; }
+h1 { font-size: 2rem; margin: 0; letter-spacing: -.02em; }
+header p { margin: 4px 0 8px; color: var(--tenue); }
+section { background: var(--carta); border: 1px solid var(--bordo); border-radius: 14px; padding: 20px; display: grid; gap: 12px; }
+section > * { margin: 0; min-width: 0; }
+h2 { font-size: 1.05rem; }
+h2 span { display: inline-grid; place-items: center; width: 1.6em; height: 1.6em; margin-right: 6px; border-radius: 50%; background: var(--accento); color: var(--su-accento); font-size: .85em; }
+a, .link { color: var(--accento); }
+input[type=password], select { font: inherit; color: inherit; background: var(--fondo); border: 1px solid var(--bordo); border-radius: 8px; padding: 10px 12px; width: 100%; }
+select { width: auto; padding: 6px 10px; }
+.spunta { display: flex; gap: 8px; align-items: baseline; font-size: .9rem; color: var(--tenue); }
+.riga { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+#zona { border: 2px dashed var(--bordo); border-radius: 12px; padding: 32px 16px; text-align: center; cursor: pointer; display: grid; gap: 4px; overflow-wrap: anywhere; }
+#zona:hover, #zona.sopra, #zona:focus-within { border-color: var(--accento); }
+#zona small { color: var(--tenue); }
+#file { position: absolute; opacity: 0; width: 1px; height: 1px; }
+button { font: inherit; font-weight: 600; border: 1px solid var(--accento); background: var(--accento); color: var(--su-accento); border-radius: 10px; padding: 12px 20px; cursor: pointer; }
+button:disabled { opacity: .45; cursor: not-allowed; }
+button.leggero { background: none; color: var(--accento); }
+button.link { border: 0; background: none; padding: 0; font-weight: 400; text-decoration: underline; font-size: inherit; }
+:focus-visible { outline: 2px solid var(--accento); outline-offset: 2px; }
+.piccolo { padding: 7px 14px; font-size: .92rem; }
+#coda { list-style: none; padding: 0; display: grid; gap: 2px; max-height: 320px; overflow: auto; }
+#coda li { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: baseline; padding: 7px 8px; border-radius: 8px; font-size: .94rem; }
+#coda li.scelto { background: var(--fondo); }
+#coda span { overflow-wrap: anywhere; }
+#coda small { color: var(--tenue); }
+#coda li.errore small { color: var(--errore); }
+.azioni { display: flex; gap: 10px; flex-wrap: wrap; }
+#passi { list-style: none; padding: 0; display: grid; gap: 14px; }
+#passi li { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; color: var(--tenue); }
+#passi li.attivo, #passi li.fatto { color: var(--testo); }
+#passi progress { grid-column: 1 / -1; grid-row: 2; width: 100%; height: 8px; accent-color: var(--accento); }
+#passi i { font-style: normal; font-size: .9rem; }
+#messaggio.errore { color: var(--errore); font-weight: 600; }
+details { font-size: .9rem; color: var(--tenue); }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font: .85rem/1.55 ui-monospace, monospace; max-height: 420px; overflow: auto; margin: 0; }
+#anteprima { background: var(--fondo); border-radius: 8px; padding: 14px; }
+footer { font-size: .88rem; color: var(--tenue); }
+#attesa { color: var(--tenue); font-size: .92rem; }
+#attesa:empty, #messaggio:empty, #attuale:empty { display: none; }
+h1 small { font-size: .8rem; font-weight: 600; letter-spacing: 0; vertical-align: middle; padding: 3px 9px; border: 1px solid var(--bordo); border-radius: 99px; color: var(--tenue); white-space: nowrap; }

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- la pagina può parlare solo con Google: anche in caso di errore, la chiave non può finire altrove -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; worker-src 'self' blob:; connect-src 'self' https://generativelanguage.googleapis.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Sbobinatore</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Sbobinatore <small>versione di prova</small></h1>
+    <p>Dalla registrazione di una lezione agli appunti, con titoli e formule. Non si installa niente.</p>
+  </header>
+
+  <section>
+    <h2><span>1</span> La tua chiave Google</h2>
+    <p>È gratuita: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">creala qui</a>, copiala e incollala.</p>
+    <input id="chiave" type="password" autocomplete="off" spellcheck="false" placeholder="Incolla la chiave" aria-label="Chiave Google">
+    <label class="spunta"><input id="ricorda" type="checkbox"> Ricordala su questo computer (non farlo su un computer condiviso)</label>
+  </section>
+
+  <section>
+    <h2><span>2</span> Le registrazioni</h2>
+    <label id="zona" for="file">
+      <strong>Trascina qui uno o più file, o una cartella</strong>
+      <small>oppure clicca per scegliere i file. Audio o video; se hai già una trascrizione, anche .md o .txt</small>
+      <input id="file" type="file" multiple accept="audio/*,video/*,.m4a,.mkv,.qta,.md,.txt">
+    </label>
+    <div class="azioni"><button id="scegli-cartella" class="leggero piccolo">Scegli una cartella</button>
+      <input id="cartella" type="file" webkitdirectory hidden></div>
+    <ul id="coda" hidden></ul>
+    <label class="riga">Lingua della lezione
+      <select id="lingua"><option value="it">Italiano</option><option value="en">Inglese</option></select>
+    </label>
+  </section>
+
+  <div class="azioni">
+    <button id="avvia" disabled>Crea gli appunti</button>
+    <button id="ferma" class="leggero" hidden>Ferma</button>
+  </div>
+
+  <section id="lavoro" hidden>
+    <p id="attuale"></p>
+    <ol id="passi">
+      <li data-passo="trascrizione"><b>Trascrizione</b><progress max="1" value="0"></progress><i></i></li>
+      <li data-passo="pulizia"><b>Pulizia del testo</b><progress max="1" value="0"></progress><i></i></li>
+      <li data-passo="appunti"><b>Appunti</b><progress max="1" value="0"></progress><i></i></li>
+    </ol>
+    <p id="attesa"></p>
+    <p id="messaggio" role="status"></p>
+    <details><summary>Dettagli</summary><pre id="diario"></pre></details>
+  </section>
+
+  <section id="risultato" hidden>
+    <h2 id="titolo"></h2>
+    <div class="azioni">
+      <button id="scarica">Scarica gli appunti</button>
+      <button id="scarica-testo" class="leggero">Scarica la trascrizione</button>
+      <button id="tutti" class="leggero" hidden>Scarica tutto (.zip)</button>
+    </div>
+    <pre id="anteprima" tabindex="0" aria-label="Anteprima"></pre>
+  </section>
+
+  <footer>
+    <p><b>Tieni aperta questa scheda</b> finché non ha finito. Se si chiude o qualcosa si interrompe, riapri la pagina e scegli gli stessi file: riprende da dove era arrivata.</p>
+    <p><b>Molte lezioni insieme?</b> La chiave gratuita ha un limite al giorno. Quando finisce, la pagina si ferma e il giorno dopo, dalle 9, riparte dal punto giusto.</p>
+    <p><b>Privacy.</b> Il file resta sul tuo computer. A Google va solo l'audio, per trascriverlo, poi il testo. Con la chiave gratuita Google può usare questi contenuti per migliorare i suoi prodotti: controlla di avere il permesso di usare la registrazione.</p>
+    <p>Meglio con Chrome o Edge aggiornati. Se qualcosa non va, c'è la <a href="https://github.com/Karyllo/Sbobinatore-automatico" target="_blank" rel="noopener noreferrer">versione da scaricare</a>. L'audio si legge con <a href="https://github.com/Vanilagy/mediabunny" target="_blank" rel="noopener noreferrer">Mediabunny</a> (licenza MPL-2.0).</p>
+    <p><button id="pulisci" class="link">Cancella da questo browser la chiave e i pezzi salvati</button></p>
+  </footer>
+</main>
+</body>
+</html>

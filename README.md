@@ -4,6 +4,12 @@ Dalla registrazione di una lezione (audio **o video**) agli appunti in Markdown,
 
 **Non devi installare niente prima.** Python e il resto si scaricano da soli al primo avvio, e solo quello che serve. Ti serve una chiave gratuita di Google, che si crea su [aistudio.google.com/apikey](https://aistudio.google.com/apikey).
 
+## Dal browser, senza installare niente (versione di prova)
+
+Apri **[karyllo.github.io/Sbobinatore-automatico](https://karyllo.github.io/Sbobinatore-automatico/)**, incolla la chiave, trascina le registrazioni (anche una cartella intera) e scarica gli appunti. Meglio con Chrome o Edge aggiornati; la scheda deve restare aperta mentre lavora. I file della pagina sono in `docs/`.
+
+Se non va, o se vuoi usare Whisper, segui le istruzioni qui sotto.
+
 ## Come si apre il terminale
 
 Il terminale è una finestra in cui scrivi un comando e premi Invio.
