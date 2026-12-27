@@ -9,7 +9,7 @@ const SICUREZZA = ["HARASSMENT", "HATE_SPEECH", "SEXUALLY_EXPLICIT", "DANGEROUS_
   .map((c) => ({ category: `HARM_CATEGORY_${c}`, threshold: "BLOCK_ONLY_HIGH" }));
 
 export class ErroreGemini extends Error {
-  constructor(messaggio, tipo) { super(messaggio); this.tipo = tipo; }     // chiave | quota | minuto | modello | altro
+  constructor(messaggio, tipo, corpo = "") { super(messaggio); Object.assign(this, { tipo, attesa: attesaChiesta(corpo), limite: qualeLimite(corpo) }); }     // chiave | quota | minuto | modello | altro
 }
 
 export function dividi(testo, parole = PAROLE_BLOCCO) {
@@ -36,24 +36,50 @@ export function classifica(stato, testo) {
   return "altro";
 }
 
+// Quanti secondi chiede di aspettare Google in un 429 ("retryDelay": "23s"); se non lo dice, 30.
+export const attesaChiesta = (corpo) => Math.min(90, Math.max(5, Math.ceil(Number(corpo.match(/"retryDelay":\s*"([\d.]+)s"/)?.[1] ?? 30))));
+
+// "GenerateContentInputTokensPerModelPerMinute…" → che cosa è finito, detto in italiano.
+export function qualeLimite(corpo) {
+  const id = corpo.match(/"quotaId":\s*"([^"]+)"/)?.[1] ?? "", valore = corpo.match(/"quotaValue":\s*"(\d+)"/)?.[1];
+  const cosa = /token/i.test(id) ? "quantità di audio e testo" : /request/i.test(id) ? "numero di richieste" : "";
+  return cosa ? ` (${cosa}${valore ? `, massimo ${valore}` : ""})` : "";
+}
+
+// Risposta a flusso (righe "data: {…}") → testo e motivo della fine. Il ragionamento si scarta.
+export function leggiFlusso(corpo) {
+  let testo = "", fine;
+  for (const riga of corpo.split(/\r?\n/)) {
+    if (!riga.startsWith("data:")) continue;
+    const d = JSON.parse(riga.slice(5));
+    if (d.error) throw new ErroreGemini(String(d.error.message).slice(0, 300), classifica(d.error.code, JSON.stringify(d.error)), JSON.stringify(d.error));
+    const c = d.candidates?.[0];
+    testo += (c?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? "").join("");
+    fine = c?.finishReason ?? d.promptFeedback?.blockReason ?? fine;
+  }
+  return { testo, fine };
+}
+
 const attendi = (ms, segnale) => new Promise((ok, no) => {
   const t = setTimeout(ok, ms);
   segnale?.addEventListener("abort", () => { clearTimeout(t); no(segnale.reason); }, { once: true });
 });
 
 export class Gemini {
-  constructor({ chiavi, base = "https://generativelanguage.googleapis.com", segnale, avvisa = () => {}, dormi = attendi, prendi = (...a) => fetch(...a) }) {
-    Object.assign(this, { chiavi, base, segnale, avvisa, dormi, prendi });
+  constructor({ chiavi, base = "https://generativelanguage.googleapis.com", segnale, avvisa = () => {}, dormi = attendi, ora = () => Date.now(), prendi = (...a) => fetch(...a) }) {
+    Object.assign(this, { chiavi, base, segnale, avvisa, dormi, ora, prendi });
     this.finiti = new Map();          // "modello|numero della chiave" da non richiamare → "quota" | "modello"
     this.rifiutate = new Set();       // numeri delle chiavi che Google non accetta
     this.giro = 0;
+    this.ritmi = new Map();           // "modello|chiave" → { partite, libera, passo, frenata }: vedi turno()
   }
 
   async chiama(chiave, modello, parti, config, secondi = 300) {
     let r, corpo;
+    const inizio = this.ora();
     const limite = AbortSignal.timeout(secondi * 1000);
     try {
-      r = await this.prendi(`${this.base}/v1beta/models/${modello}:generateContent`, {
+      r = await this.prendi(`${this.base}/v1beta/models/${modello}:streamGenerateContent?alt=sse`, {
         method: "POST",
         headers: { "content-type": "application/json", ...(chiave ? { "x-goog-api-key": chiave } : {}) },
         body: JSON.stringify({ contents: [{ role: "user", parts: parti }], generationConfig: config, safetySettings: SICUREZZA }),
@@ -62,16 +88,16 @@ export class Gemini {
       corpo = await r.text();
     } catch (e) {
       this.segnale?.throwIfAborted();
-      throw new ErroreGemini(limite.aborted ? `nessuna risposta in ${secondi} secondi` : "connessione non riuscita", "altro");
+      throw new ErroreGemini(limite.aborted ? `nessuna risposta in ${secondi} secondi.` : `connessione caduta dopo ${Math.round((this.ora() - inizio) / 1000)} secondi.`, "altro");
     }
     if (!r.ok) {
       let msg = corpo;
       try { msg = JSON.parse(corpo).error.message; } catch { /* resta il testo */ }
-      throw new ErroreGemini(msg.slice(0, 300), classifica(r.status, corpo));
+      throw new ErroreGemini(msg.slice(0, 300), classifica(r.status, corpo), corpo);
     }
-    const c = JSON.parse(corpo).candidates?.[0];
-    const testo = (c?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? "").join("");
-    return { testo, fine: c?.finishReason };
+    const esito = leggiFlusso(corpo);
+    if (!esito.fine) throw new ErroreGemini("risposta interrotta a metà.", "altro");
+    return esito;
   }
 
   // Combinazioni ancora utilizzabili: prima il modello principale con tutte le chiavi, poi la riserva. A ogni giro si parte
@@ -84,12 +110,39 @@ export class Gemini {
     return modelli.flatMap((m) => giro.map((k) => [m, k])).filter(([m, k]) => !this.finiti.has(`${m}|${k}`));
   }
 
+  ritmo(id) { return this.ritmi.get(id) ?? this.ritmi.set(id, { partite: [], libera: 0, passo: 0, frenata: -1 }).get(id); }
+
+  manca(coppia) { return Math.max(0, this.ritmo(coppia.join("|")).libera - this.ora()); }
+
+  // Aspetta che il modello con quella chiave sia libero. Si parte senza freni; al primo «troppo in un minuto» si impara il passo.
+  async turno(id) {
+    const r = this.ritmo(id);
+    for (let manca; (manca = r.libera - this.ora()) > 0;) await this.dormi(manca, this.segnale);
+    const adesso = this.ora();
+    if (r.passo) r.libera = adesso + r.passo;
+    r.partite = [...r.partite.filter((t) => t > adesso - 60_000), adesso];
+    return adesso;
+  }
+
+  // Limite al minuto (di richieste o di audio): le richieste accettate nell'ultimo minuto dicono quante ce ne stanno.
+  // Si fermano tutte insieme per il tempo chiesto da Google, poi ripartono distanziate.
+  rallenta(id, partita, secondi) {
+    const r = this.ritmo(id), adesso = this.ora();
+    r.partite = r.partite.filter((t) => t !== partita);
+    const passo = Math.min(60_000, Math.ceil(60_000 / Math.max(1, r.partite.filter((t) => t > adesso - 60_000).length)));
+    r.passo = Math.max(r.passo, passo);
+    r.libera = Math.max(r.libera, adesso + secondi * 1000);
+    const nuova = partita > r.frenata;            // le richieste già partite prima della frenata non sono una notizia
+    if (nuova) r.frenata = adesso;
+    return nuova;
+  }
+
   // Quota finita, chiave rifiutata o modello ritirato → si passa alla combinazione dopo senza contare un tentativo.
   // `alterna`: i modelli si danno il cambio a ogni errore; altrimenti la riserva entra solo negli ultimi due tentativi.
   async conRitenti(modelli, tentativi, cosa, prova, alterna = false) {
     const quale = (k) => (this.chiavi.length > 1 ? ` (chiave ${k + 1})` : "");
     let ultimo = "";
-    for (let n = 0; n < tentativi;) {
+    for (let n = 0, frenate = 0; n < tentativi;) {
       const vive = this.vive(modelli);
       if (!vive.length) {
         if ([...this.finiti].some(([c, t]) => t === "quota" && modelli.includes(c.split("|")[0]))) throw new ErroreGemini(MSG_QUOTA, "quota");
@@ -97,7 +150,9 @@ export class Gemini {
       }
       const nomi = [...new Set(vive.map(([m]) => m))];
       const scelto = alterna ? nomi[n % nomi.length] : n >= tentativi - 2 ? nomi.at(-1) : nomi[0];
-      const [m, k] = vive.find(([x]) => x === scelto);
+      const [m, k] = vive.filter(([x]) => x === scelto)                          // la chiave che si libera prima
+        .reduce((a, b) => (this.manca(b) < this.manca(a) ? b : a));
+      const id = `${m}|${k}`, partita = await this.turno(id);
       try {
         return await prova(m, this.chiavi[k]);
       } catch (e) {
@@ -117,9 +172,13 @@ export class Gemini {
           this.chiavi.forEach((_, i) => this.finiti.set(`${m}|${i}`, "modello"));
           continue;
         }
+        if (e.tipo === "minuto" && ++frenate <= 15) {                            // non è un errore: si aspetta e basta
+          if (this.rallenta(id, partita, e.attesa)) this.avvisa(`${m}${quale(k)}: raggiunto il limite al minuto di Google${e.limite}. Rallento e riprendo tra ${e.attesa} secondi.`);
+          continue;
+        }
         ultimo = e.message;
         if (++n >= tentativi) break;
-        const s = e.tipo === "minuto" ? 10 + 20 * n : 8 * n;
+        const s = 8 * n;
         this.avvisa(`${cosa}${quale(k)}: ${ultimo.slice(0, 120)} Riprovo tra ${s} secondi.`);
         await this.dormi(s * 1000, this.segnale);
       }
@@ -165,7 +224,7 @@ export class Gemini {
       + "\n\nIMPORTANTE: Usa titoli, sottotitoli e vai a capo spesso.";
     return this.conRitenti(MODELLI.appunti, 5, `Appunti, blocco ${i + 1}`, async (m, chiave) => {
       const r = await this.chiama(chiave, m, [{ text: testo }],
-        { temperature: 0.3, topP: 0.95, maxOutputTokens: 65536, thinkingConfig: { thinkingLevel: "HIGH" } }, 420);
+        { temperature: 0.3, topP: 0.95, maxOutputTokens: 65536, thinkingConfig: { thinkingLevel: "HIGH", includeThoughts: true } }, 420);
       if (!r.testo.trim()) throw new ErroreGemini("risposta vuota.", "altro");
       if (r.fine === "MAX_TOKENS") throw new ErroreGemini("risposta troncata.", "altro");
       if (r.testo.length > 500 && r.testo.split("\n").length < 6) throw new ErroreGemini("testo senza a capo.", "altro");
