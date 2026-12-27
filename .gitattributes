@@ -1,0 +1,2 @@
+# il .bat deve restare con gli a capo di Windows, anche nello ZIP
+*.bat -text

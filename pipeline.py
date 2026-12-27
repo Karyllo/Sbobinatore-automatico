@@ -1,7 +1,8 @@
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-from config import MAX_CONCURRENT_WORKERS, OUTPUT_DIR
+from cache import PartCache
+from config import MAX_CONCURRENT_WORKERS, MODEL_NOTES, OUTPUT_DIR, PROMPT_NOTES_GENERATOR
 from chunker import chunk_text
 from workers import refine_chunk, generate_notes_chunk
 
@@ -15,6 +16,9 @@ def process_transcription(file_path: Path, api_pool: dict):
       2. Raffinamento parallelo con Gemini Flash-Lite
       3. Generazione parallela delle dispense con Gemini Thinking
       4. Assemblaggio e salvataggio dell'output
+
+    I blocchi riusciti restano in .cache/ finché la dispensa non è completa: se qualcuno fallisce
+    si salva un file "_INCOMPLETO" e al rilancio si rifanno solo i blocchi mancanti.
     """
     print(f"\n--- Elaborazione: {file_path.name} ---")
 
@@ -31,41 +35,56 @@ def process_transcription(file_path: Path, api_pool: dict):
     keys = list(api_pool.keys())
     max_workers = min(len(keys), MAX_CONCURRENT_WORKERS)
 
-    # 1. Divisione in chunk
+    # 1. Divisione in chunk, tenendo quelli già fatti in un avvio precedente
     chunks = chunk_text(raw)
-    print(f"1. Testo diviso in {len(chunks)} blocchi.")
+    cache = PartCache(f"appunti_{file_path.stem}")
+    cache_keys = [f"{MODEL_NOTES}|{PROMPT_NOTES_GENERATOR}|{c}" for c in chunks]
+    results: list = [cache.get(i, k) for i, k in enumerate(cache_keys)]
+    todo = [i for i, r in enumerate(results) if r is None]
+    print(f"1. Testo diviso in {len(chunks)} blocchi" + (f" ({len(chunks) - len(todo)} già fatti)." if len(todo) < len(chunks) else "."))
 
     # 2. Raffinamento con Gemini Lite
-    print(f"2. Raffinamento con Gemini Flash-Lite ({len(chunks)} blocchi)...")
-    refined = [""] * len(chunks)
+    print(f"2. Raffinamento con Gemini Flash-Lite ({len(todo)} blocchi)...")
+    refined = {}
 
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         futures = [
-            executor.submit(refine_chunk, (i, c, chunks, keys[i % len(keys)], api_pool))
-            for i, c in enumerate(chunks)
+            executor.submit(refine_chunk, (i, chunks[i], chunks, keys[n % len(keys)], api_pool))
+            for n, i in enumerate(todo)
         ]
         for future in as_completed(futures):
             i, result = future.result()
             refined[i] = result
 
     # 3. Generazione dispense con Gemini Thinking
-    print(f"\n3. Generazione dispense con Gemini Thinking ({len(refined)} blocchi)...")
-    results = [None] * len(refined)
+    print(f"\n3. Generazione dispense con Gemini Thinking ({len(todo)} blocchi)...")
 
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         futures = [
-            executor.submit(generate_notes_chunk, (i, c, len(refined), keys[i % len(keys)], api_pool))
-            for i, c in enumerate(refined)
+            executor.submit(generate_notes_chunk, (i, refined[i], len(chunks), keys[n % len(keys)], api_pool))
+            for n, i in enumerate(todo)
         ]
         for future in as_completed(futures):
             i, result = future.result()
             results[i] = result
+            if not isinstance(result, Exception):
+                cache.put(i, cache_keys[i], result)
 
     # 4. Assemblaggio e salvataggio
-    sections = []
-    for res in results:
-        sections.append(f"⚠️ ERRORE: {res}" if isinstance(res, Exception) else str(res))
+    failed = [r for r in results if isinstance(r, Exception)]
+    sections = [f"⚠️ SEZIONE MANCANTE: {r}" if isinstance(r, Exception) else str(r) for r in results]
+    text = "\n\n---\n\n".join(sections)
 
     out_path = OUTPUT_DIR / f"{file_path.stem}_appunti.md"
-    out_path.write_text("\n\n---\n\n".join(sections), encoding="utf-8")
+    partial_path = OUTPUT_DIR / f"{file_path.stem}_appunti_INCOMPLETO.md"
+
+    if failed:
+        partial_path.write_text(text, encoding="utf-8")
+        print(f"\n⚠️ Mancano {len(failed)} blocchi su {len(chunks)}: {failed[0]}")
+        print(f"Salvato per ora: {partial_path}. Rilancia il programma per completarlo.")
+        return
+
+    out_path.write_text(text, encoding="utf-8")
+    partial_path.unlink(missing_ok=True)
+    cache.clear()
     print(f"Completato: {out_path}")

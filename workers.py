@@ -1,15 +1,14 @@
 import time
 import random
 
-from google import genai
 from google.genai import types
 
-from api_pool import safe_api_call
+from api_pool import is_daily_quota_error, is_quota_error, new_client, safe_api_call
 from config import (
     MAX_REFINER_RETRIES, MAX_NOTES_RETRIES,
     CONTEXT_WINDOW_WORDS, SAFETY_SETTINGS,
     MODEL_REFINER, MODEL_NOTES,
-    PROMPT_REFINER, PROMPT_NOTES_GENERATOR,
+    PROMPT_REFINER, PROMPT_NOTES_GENERATOR, DAILY_QUOTA_MESSAGE,
 )
 
 
@@ -40,7 +39,7 @@ def refine_chunk(args: tuple):
 
     for attempt in range(MAX_REFINER_RETRIES):
         try:
-            client = genai.Client(api_key=api_key)
+            client = new_client(api_key)
             api_pool[api_key]['lite_limiter'].acquire()
 
             config = types.GenerateContentConfig(
@@ -70,8 +69,8 @@ def generate_notes_chunk(args: tuple):
     """
     Worker thread: genera la dispensa da un chunk raffinato con Gemini Thinking.
 
-    In caso di fallimento totale ritorna un oggetto Exception che l'orchestratore
-    inserisce nel testo finale come banner di errore (la pipeline non si blocca).
+    In caso di fallimento totale ritorna un oggetto Exception: la pipeline prosegue con gli
+    altri blocchi e al rilancio rifà solo quelli falliti.
 
     args: (index, chunk_text, total_chunks, api_key, api_pool)
     """
@@ -88,9 +87,13 @@ def generate_notes_chunk(args: tuple):
     )
     prompt += "\n\nIMPORTANTE: Usa titoli, sottotitoli e vai a capo spesso."
 
-    for attempt in range(MAX_NOTES_RETRIES):
+    for attempt in range(MAX_NOTES_RETRIES + len(api_pool)):
+        if api_pool[api_key].get('exhausted'):      # quota giornaliera finita: si passa a un'altra chiave, se c'è
+            api_key = next((k for k in api_pool if not api_pool[k].get('exhausted')), None)
+            if api_key is None:
+                return i, Exception(DAILY_QUOTA_MESSAGE)
         try:
-            client = genai.Client(api_key=api_key)
+            client = new_client(api_key)
             api_pool[api_key]['thinking_limiter'].acquire()
 
             config = types.GenerateContentConfig(
@@ -114,16 +117,19 @@ def generate_notes_chunk(args: tuple):
                 print(f"      -> [Thinking] Blocco {part_number} completato (Gemini Thinking)")
                 return i, text
 
-            if error and ("429" in error or "quota" in error.lower()):
+            if error and is_daily_quota_error(error):
+                api_pool[api_key]['exhausted'] = True
+                continue
+            if error and is_quota_error(error):
                 wait = 30 + (attempt * 20)
-                print(f"      -> [Thinking] Quota esaurita, attendo {wait}s...")
-                time.sleep(wait)
+                print(f"      -> [Thinking] Troppe richieste al minuto, attendo {wait}s...")
             else:
-                print(f"      -> [Thinking] Errore: {error}")
-                time.sleep(5)
+                wait = 15 * (attempt + 1)      # di solito 503: modello sovraccarico
+                print(f"      -> [Thinking] Errore: {(error or 'risposta vuota')[:200]}. Riprovo tra {wait}s...")
+            time.sleep(wait)
 
         except Exception as e:
             print(f"      -> [Thinking] Exception blocco {part_number}: {e}")
             time.sleep(5)
 
-    return i, Exception(f"Fallito dopo {MAX_NOTES_RETRIES} tentativi (blocco {part_number})")
+    return i, Exception(f"blocco {part_number} non riuscito dopo più tentativi")

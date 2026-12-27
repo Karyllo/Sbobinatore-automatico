@@ -1,30 +1,31 @@
-from config import INPUT_DIR, INPUT_AUDIO_DIR, OUTPUT_DIR, AUDIO_EXTENSIONS
-from api_pool import load_api_keys, create_api_pool
+from config import INPUT_DIR, INPUT_AUDIO_DIR, OUTPUT_DIR, AUDIO_EXTENSIONS, VIDEO_EXTENSIONS
+from api_pool import ask_api_key, load_api_keys, create_api_pool
+from cache import PartCache
 from transcriber import transcribe_audio
 from pipeline import process_transcription
 
 
 def main():
-    try:
-        keys = load_api_keys()
-        pool = create_api_pool(keys)
-        print(f"Caricate {len(keys)} chiavi API.")
-    except ValueError as e:
-        print(e)
+    keys = load_api_keys() or ask_api_key()
+    if not keys:
+        print("Senza chiave non si può continuare. Rilancia quando ce l'hai.")
         return
+    pool = create_api_pool(keys)
 
     INPUT_AUDIO_DIR.mkdir(exist_ok=True)
     INPUT_DIR.mkdir(exist_ok=True)
     OUTPUT_DIR.mkdir(exist_ok=True)
 
     # --- FASE 0: Trascrizione audio → testo ---
-    audio_files: list = sorted(
-        f for f in INPUT_AUDIO_DIR.iterdir()
-        if f.suffix.lower() in AUDIO_EXTENSIONS
-    )
+    sources: list = sorted(f for f in INPUT_AUDIO_DIR.iterdir() if f.is_file() and not f.name.startswith("."))
+    audio_files = [f for f in sources if f.suffix.lower() in AUDIO_EXTENSIONS | VIDEO_EXTENSIONS]
+    for f in sources:
+        if f not in audio_files:
+            print(f"Ignoro {f.name}: formato non riconosciuto.")
 
+    to_do = [f for f in audio_files if not (INPUT_DIR / f"{f.stem}.md").exists()]
     if audio_files:
-        print(f"\nTrovati {len(audio_files)} file audio da trascrivere.")
+        print(f"\nTrovati {len(audio_files)} file audio o video, {len(to_do)} da trascrivere.")
         for audio in audio_files:
             transcript_path = INPUT_DIR / f"{audio.stem}.md"
             if transcript_path.exists():
@@ -34,6 +35,7 @@ def main():
                 print(f"Trascrizione: {audio.name}...")
                 text = transcribe_audio(audio, pool)
                 transcript_path.write_text(text, encoding="utf-8")
+                PartCache(f"trascrizione_{audio.stem}").clear()
                 print(f"Trascrizione salvata: {transcript_path.name}")
             except Exception as e:
                 print(f"Errore trascrizione {audio.name}: {e}")
@@ -41,7 +43,7 @@ def main():
     # --- FASE 1: Conversione trascrizioni → dispense ---
     files: list = sorted(INPUT_DIR.glob("*.md"))
     if not files:
-        print(f"Nessun file .md trovato in '{INPUT_DIR}'.")
+        print(f"Niente da elaborare: metti una registrazione (audio o video) in '{INPUT_AUDIO_DIR}' e rilancia.")
         return
 
     print(f"\nTrovati {len(files)} file da elaborare.")

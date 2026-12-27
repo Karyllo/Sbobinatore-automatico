@@ -1,9 +1,13 @@
 [project]
-name = "pythonproject"
-version = "0.1.0"
-requires-python = ">=3.14"
+name = "sbobinatore-automatico"
+version = "0.2.0"
+requires-python = ">=3.11"
 dependencies = [
-    "google-genai",
-    "openai-whisper",  # backend trascrizione locale; richiede ffmpeg installato nel sistema
+    "google-genai>=1.51",
+    "imageio-ffmpeg",     # porta con sé ffmpeg: non va installato a parte
     "python-dotenv",
 ]
+
+[project.optional-dependencies]
+# Trascrizione locale, facoltativa: scarica anche PyTorch (pesante). Si installa con: uv sync --extra whisper
+whisper = ["openai-whisper"]

@@ -2,7 +2,9 @@
 .venv/
 __pycache__/
 *.pyc
-input_audio/
+input_audio/*
+!input_audio/.gitkeep
 input_trascrizioni/
 output_appunti/
 .idea/
+.cache/

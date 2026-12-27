@@ -2,9 +2,10 @@ from pathlib import Path
 from google.genai import types
 
 # --- Directory ---
-INPUT_AUDIO_DIR  = Path("input_audio")          # file audio sorgente
+INPUT_AUDIO_DIR  = Path("input_audio")          # file audio o video sorgente
 INPUT_DIR        = Path("input_trascrizioni")    # trascrizioni .md (input pipeline)
 OUTPUT_DIR       = Path("output_appunti")        # dispense finali
+CACHE_DIR        = Path(".cache")                # pezzi già fatti, per riprendere dopo un errore
 
 # ---------------------------------------------------------------------------
 # LINGUA
@@ -18,36 +19,25 @@ LANGUAGE = "it"
 # TRASCRIZIONE AUDIO
 # ---------------------------------------------------------------------------
 
-# Backend attivo: "whisper" (locale, nessun dato inviato) | "gemini" (API Google)
-TRANSCRIPTION_BACKEND = "whisper"
+# Backend attivo: "gemini" (API Google, basta la chiave) | "whisper" (locale, da installare a parte)
+TRANSCRIPTION_BACKEND = "gemini"
 
-# Estensioni audio supportate da entrambi i backend
-AUDIO_EXTENSIONS = {".mp3", ".mp4", ".m4a", ".wav", ".ogg", ".flac", ".webm", ".aiff", ".qta"}
+# File accettati in input_audio/. Dai video si estrae l'audio da soli, con ffmpeg.
+AUDIO_EXTENSIONS = {".mp3", ".m4a", ".aac", ".wav", ".ogg", ".opus", ".flac", ".aiff", ".wma", ".qta"}
+VIDEO_EXTENSIONS = {".mp4", ".mov", ".m4v", ".mkv", ".avi", ".webm", ".wmv"}
 
-# Formati supportati nativamente da Gemini — gli altri vengono convertiti in .m4a prima dell'upload
-GEMINI_NATIVE_FORMATS = {".mp3", ".mp4", ".m4a", ".wav", ".ogg", ".flac", ".webm", ".aiff"}
-
-# Mappa estensione → MIME type (usata dal backend Gemini per l'upload)
-AUDIO_MIME_TYPES: dict[str, str] = {
-    ".mp3":  "audio/mpeg",
-    ".mp4":  "audio/mp4",
-    ".m4a":  "audio/mp4",
-    ".wav":  "audio/wav",
-    ".ogg":  "audio/ogg",
-    ".flac": "audio/flac",
-    ".webm": "audio/webm",
-    ".aiff": "audio/aiff",
-}
+# Gemini: le lezioni lunghe si trascrivono a pezzi, altrimenti la risposta può uscire troncata
+SEGMENT_MINUTES = 45
 
 # --- Impostazioni Whisper (backend "whisper") ---
+# Si installa con: uv sync --extra whisper
 # Dimensione modello: tiny | base | small | medium | large
 # Più grande = più accurato ma più lento e più RAM richiesta
 WHISPER_MODEL_SIZE = "medium"
 WHISPER_LANGUAGE   = LANGUAGE   # segue automaticamente la lingua attiva
 
 # --- Impostazioni Gemini Transcriber (backend "gemini") ---
-# Gemini 1.5 Pro ha la finestra di contesto audio più lunga (fino a ~9.5h)
-MODEL_TRANSCRIBER = "gemini-3-flash-preview"
+MODEL_TRANSCRIBER = "gemini-3.5-flash"
 
 # --- Parametri di elaborazione ---
 MAX_REFINER_RETRIES = 3
@@ -58,13 +48,17 @@ MAX_CONCURRENT_WORKERS = 5
 # Parole di contesto passate al refiner dal chunk precedente/successivo
 CONTEXT_WINDOW_WORDS = 100
 
+DAILY_QUOTA_MESSAGE = "quota giornaliera di Gemini finita: rilancia domani dopo le 9, si riprende da qui"
+
 # Rate limit per modello (richieste al minuto)
 LITE_RATE_LIMIT = 30
 THINKING_RATE_LIMIT = 10
 
 # ID dei modelli Gemini
+# Sul piano gratuito ogni modello ha una quota giornaliera separata: usarne uno diverso per ogni fase
+# evita che la trascrizione consumi le richieste che servono agli appunti.
 MODEL_REFINER = "gemini-3.1-flash-lite"
-MODEL_NOTES   = "gemini-3.5-flash"
+MODEL_NOTES   = "gemini-4-helium"
 
 # --- Safety settings ---
 SAFETY_SETTINGS = [
