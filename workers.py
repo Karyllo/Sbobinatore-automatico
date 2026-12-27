@@ -7,7 +7,7 @@ from api_pool import is_daily_quota_error, is_missing_model_error, is_quota_erro
 from config import (
     MAX_REFINER_RETRIES, MAX_NOTES_RETRIES,
     CONTEXT_WINDOW_WORDS, SAFETY_SETTINGS,
-    MODEL_REFINER, MODEL_NOTES,
+    MODEL_REFINER, MODEL_NOTES, MODEL_NOTES_FALLBACK,
     PROMPT_REFINER, PROMPT_NOTES_GENERATOR, DAILY_QUOTA_MESSAGE, MISSING_MODEL_MESSAGE,
 )
 
@@ -90,13 +90,23 @@ def generate_notes_chunk(args: tuple):
     )
     prompt += "\n\nIMPORTANTE: Usa titoli, sottotitoli e vai a capo spesso."
 
-    for attempt in range(MAX_NOTES_RETRIES + len(api_pool)):
-        if api_pool[api_key].get('exhausted'):      # quota giornaliera finita: si passa a un'altra chiave, se c'è
-            api_key = next((k for k in api_pool if not api_pool[k].get('exhausted')), None)
-            if api_key is None:
-                return i, Exception(DAILY_QUOTA_MESSAGE)
+    # prima il modello principale con tutte le chiavi (cominciando dalla propria), poi la riserva
+    models = list(dict.fromkeys((MODEL_NOTES, MODEL_NOTES_FALLBACK)))
+    keys = [api_key] + [k for k in api_pool if k != api_key]
+    options = [(m, k) for m in models for k in keys]
+    failures, missing = 0, set()
+
+    while failures < MAX_NOTES_RETRIES:
+        # 'exhausted': modelli che con quella chiave hanno finito la quota giornaliera
+        available = [(m, k) for m, k in options if m not in api_pool[k].get('exhausted', ())]
+        if not available:
+            return i, Exception(DAILY_QUOTA_MESSAGE)
+        # gli ultimi due tentativi vanno alla riserva: il principale potrebbe essere sovraccarico
+        model, api_key = available[0]
+        if failures >= MAX_NOTES_RETRIES - 2:
+            model, api_key = next((o for o in available if o[0] == MODEL_NOTES_FALLBACK), available[0])
         try:
-            client = new_client(api_key)
+            client = new_client(api_key, timeout=420)
             api_pool[api_key]['thinking_limiter'].acquire()
 
             config = types.GenerateContentConfig(
@@ -110,31 +120,40 @@ def generate_notes_chunk(args: tuple):
                 safety_settings=SAFETY_SETTINGS,
             )
 
-            text, error = safe_api_call(client, MODEL_NOTES, prompt, config)
+            text, error = safe_api_call(client, model, prompt, config)
 
             if text:
                 if len(text) > 500 and text.count('\n') < 5:
                     print(f"      -> [Thinking] Muro di testo rilevato, ritento...")
                     raise ValueError("Formattazione scadente")
 
-                print(f"      -> [Thinking] Blocco {part_number} completato (Gemini Thinking)")
+                print(f"      -> [Thinking] Blocco {part_number} completato ({model})")
                 return i, text
 
             if error and is_daily_quota_error(error):
-                api_pool[api_key]['exhausted'] = True
+                api_pool[api_key].setdefault('exhausted', set()).add(model)
                 continue
             if error and is_missing_model_error(error):
-                return i, Exception(MISSING_MODEL_MESSAGE.format(model=MODEL_NOTES))
+                print(f"      -> [Thinking] Attenzione: {MISSING_MODEL_MESSAGE.format(model=model)}")
+                missing.add(model)
+                if missing >= set(models):
+                    return i, Exception(MISSING_MODEL_MESSAGE.format(model=model))
+                options = [o for o in options if o[0] != model]
+                continue
+            failures += 1
+            if failures >= MAX_NOTES_RETRIES:
+                break
             if error and is_quota_error(error):
-                wait = 30 + (attempt * 20)
+                wait = 10 + (failures * 20)
                 print(f"      -> [Thinking] Troppe richieste al minuto, attendo {wait}s...")
             else:
-                wait = 15 * (attempt + 1)      # di solito 503: modello sovraccarico
+                wait = 15 * failures      # di solito 503: modello sovraccarico
                 print(f"      -> [Thinking] Errore: {(error or 'risposta vuota')[:200]}. Riprovo tra {wait}s...")
             time.sleep(wait)
 
         except Exception as e:
             print(f"      -> [Thinking] Exception blocco {part_number}: {e}")
+            failures += 1
             time.sleep(5)
 
     return i, Exception(f"blocco {part_number} non riuscito dopo più tentativi")

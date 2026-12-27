@@ -64,6 +64,7 @@ MISSING_MODEL_MESSAGE = "il modello {model} non esiste più: cambialo in config.
 # evita che la trascrizione consumi le richieste che servono agli appunti.
 MODEL_REFINER = "gemini-flash-lite-latest"      # "latest": Google lo aggiorna da solo
 MODEL_NOTES   = "gemini-4-helium"
+MODEL_NOTES_FALLBACK = "gemini-4-hydrogen"      # se il primo ha finito la quota o continua a dare errore (più lento)
 
 # --- Safety settings ---
 SAFETY_SETTINGS = [

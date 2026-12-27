@@ -113,6 +113,7 @@ Google fa uscire modelli nuovi, ne ritira altri e a volte cambia i nomi. **Se tu
    | `MODEL_TRANSCRIBER_FALLBACK` | trascrive, se il primo è occupato | `gemini-3.5-transcribe` | un altro con `transcribe`, senza `live` |
    | `MODEL_REFINER` | ripulisce il testo | `gemini-flash-lite-latest` | di solito niente: `latest` lo aggiorna Google. Se dà problemi, uno con `flash-lite` |
    | `MODEL_NOTES` | scrive gli appunti | `gemini-4-helium` | un modello di testo con «thinking». È la fase che conta di più per la qualità |
+   | `MODEL_NOTES_FALLBACK` | scrive gli appunti, se il primo ha finito la quota o dà errore | `gemini-4-hydrogen` | un altro modello di testo con «thinking» |
 
 3. Confronta i candidati su queste cose, in quest'ordine:
    - **è gratuito?** Nella pagina del modello, alla voce **Free Tier**, deve esserci «Free of charge»;
