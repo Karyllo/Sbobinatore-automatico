@@ -125,7 +125,6 @@ async function trascrivi(g, lingua, file) {
     if (i < n - 1 && testo.split(/\s+/).length < (a - da) * 40 / 60) scrivi(`Parte ${i + 1}: poche parole. Normale se c'era una pausa.`);
     return testo;
   });
-  audio.chiudi();
   const guasto = esiti.find((e) => e.errore);
   if (guasto) throw guasto.errore;              // senza un pezzo di trascrizione gli appunti avrebbero un buco: ci si ferma
   const tutto = esiti.map((e) => e.ok).filter(Boolean).join("\n\n");

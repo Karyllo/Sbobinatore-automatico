@@ -21,7 +21,12 @@ export async function apri(file) {
   for (let da = inizio; da < fine; da += passo) pezzi.push([da, Math.min(da + passo, fine)]);
   if (pezzi.length > 1 && fine - pezzi.at(-1)[0] < 3) pezzi.pop();            // avanzo minimo: il modello inventerebbe
 
+  // Il file si riapre per ogni pezzo e poi si chiude: tenendolo aperto, in Safari la memoria cresce fino alla fine.
   async function pezzo(i, progresso) {
+    const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
+    try { return await prepara(input, i, progresso); } finally { input.dispose(); }
+  }
+  async function prepara(input, i, progresso) {
     const target = new BufferTarget();
     const conv = await Conversion.init({
       input, tracks: "primary", showWarnings: false, copy: false,
@@ -35,7 +40,8 @@ export async function apri(file) {
     await conv.execute();
     return { blob: new Blob([target.buffer]), mime: opus ? "audio/ogg" : "audio/wav" };
   }
-  return { durata: fine - inizio, pezzi, pezzo, chiudi: () => input.dispose?.() };
+  input.dispose();
+  return { durata: fine - inizio, pezzi, pezzo };
 }
 
 export const inBase64 = (blob) => new Promise((ok, no) => {
