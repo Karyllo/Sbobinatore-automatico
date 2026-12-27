@@ -4,37 +4,53 @@ Dalla registrazione di una lezione (audio **o video**) agli appunti in Markdown,
 
 **Non devi installare niente prima.** Python e il resto si scaricano da soli al primo avvio, e solo quello che serve. Ti serve una chiave gratuita di Google, che si crea su [aistudio.google.com/apikey](https://aistudio.google.com/apikey).
 
-## Installazione
+## Installazione da terminale
 
-**Senza terminale:** pulsante verde **Code → Download ZIP** in questa pagina, estrai la cartella e aprila.
+**Windows** (PowerShell):
 
-**Da terminale** (serve [git](https://git-scm.com/downloads)):
+```powershell
+git clone https://github.com/Karyllo/Sbobinatore-automatico.git
+cd Sbobinatore-automatico
+.\avvia.bat
+```
+
+**Mac e Linux:**
 
 ```bash
 git clone https://github.com/Karyllo/Sbobinatore-automatico.git
 cd Sbobinatore-automatico
+sh avvia.command
 ```
+
+Al primo avvio incolla la chiave quando te la chiede. Fatto.
+
+Se il terminale dice che `git` non esiste: su Windows scrivi `winget install --id Git.Git -e`, poi chiudi e riapri il terminale; su Mac scrivi `xcode-select --install`.
+
+## Aggiornamento da terminale
+
+Apri il terminale nella cartella del programma e scrivi:
+
+```bash
+git pull
+```
+
+Poi avvia come al solito. Chiave, trascrizioni e appunti restano al loro posto.
+
+Se dice che hai modifiche locali (per esempio in `config.py`), scrivi `git stash` e ripeti `git pull`: le tue modifiche vengono messe da parte, non cancellate.
+
+**Se avevi la versione di prima, che installava Whisper:** dopo `git pull` scrivi una volta `uv sync`, che toglie quello che non serve più.
+
+## Senza terminale
+
+Pulsante verde **Code → Download ZIP** in questa pagina, estrai la cartella e fai doppio clic su `avvia.bat` (Windows) o `avvia.command` (Mac).
+
+Per aggiornare, scarica lo ZIP nuovo e copia nella cartella nuova `.env`, `input_trascrizioni` e `output_appunti` da quella vecchia.
 
 ## Uso
 
 1. Metti la registrazione nella cartella `input_audio`.
-2. Avvia:
-
-   | | Doppio clic su | Oppure da terminale |
-   |---|---|---|
-   | **Windows** | `avvia.bat` | `.\avvia.bat` |
-   | **Mac** | `avvia.command` | `sh avvia.command` |
-   | **Linux** | | `sh avvia.command` |
-
-3. Solo la prima volta: incolla la chiave quando te la chiede.
-
-Gli appunti escono in `output_appunti`. Per la lezione dopo ripeti i passi 1 e 2.
-
-## Aggiornamento
-
-Con git, dalla cartella del programma: `git pull`. Chiave e appunti restano al loro posto.
-
-Con lo ZIP: scarica quello nuovo e copia nella cartella nuova `.env`, `input_trascrizioni` e `output_appunti` da quella vecchia.
+2. Avvia: `.\avvia.bat` su Windows, `sh avvia.command` su Mac e Linux, oppure doppio clic sullo stesso file.
+3. Trovi gli appunti in `output_appunti`.
 
 ## Se qualcosa non va
 
