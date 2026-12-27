@@ -11,6 +11,7 @@ Il terminale è una finestra in cui scrivi un comando e premi Invio.
 - **Windows:** apri in Esplora file la cartella in cui vuoi lavorare, clicca sulla barra in alto con il percorso, scrivi `powershell` e premi Invio.
 - **Mac:** premi Cmd + Spazio, scrivi `Terminale` e premi Invio. Poi scrivi `cd`, uno spazio, trascina la cartella dentro la finestra e premi Invio.
 - **Linux:** tasto destro dentro la cartella → «Apri nel terminale».
+- **Linux dentro Windows (WSL, per esempio Ubuntu):** apri Ubuntu dal menu Start e segui le istruzioni per Linux. Vedi [Se usi WSL](#se-usi-wsl).
 
 Per **installare** aprilo nella cartella in cui vuoi mettere il programma, per esempio Documenti. Per **aggiornare e avviare** aprilo nella cartella `Sbobinatore-automatico`.
 
@@ -37,6 +38,14 @@ sh avvia.command
 Al primo avvio incolla la chiave quando te la chiede (su Windows si incolla con il tasto destro). Fatto.
 
 Se il terminale dice che `git` non esiste: su Windows scrivi `winget install --id Git.Git -e`, poi chiudi e riapri il terminale; su Mac scrivi `xcode-select --install`; su Ubuntu e Debian `sudo apt install git`.
+
+### Se usi WSL
+
+WSL è il terminale Linux dentro Windows. Valgono i comandi di «Mac e Linux»: `avvia.bat` non serve.
+
+- **Installa nella cartella di Linux** (quella in cui si apre il terminale), non sotto `/mnt/c`, dove tutto è più lento.
+- **Per metterci le registrazioni**, dalla cartella `Sbobinatore-automatico` scrivi `explorer.exe .` (con il punto): si apre in Esplora file e trascini i file in `input_audio`. Gli appunti li trovi allo stesso modo in `output_appunti`.
+- **Se hai una scheda NVIDIA** e vuoi usare Whisper: il driver si installa **solo in Windows**, mai dentro Linux. Se in WSL il comando `nvidia-smi` mostra la scheda, è a posto: usa `sh avvia.command whisper-gpu`.
 
 ## Aggiornamento da terminale
 
@@ -135,7 +144,7 @@ Basta aggiungere una parola all'avvio, dal terminale nella cartella del programm
 | **Con scheda NVIDIA** (scarica più di 1 GB) | `.\avvia.bat whisper-gpu` | `sh avvia.command whisper-gpu` |
 | **Senza scheda** (lento e meno preciso) | `.\avvia.bat whisper` | `sh avvia.command whisper` |
 
-Con la scheda NVIDIA usa il modello `turbo`, senza usa `small`: si cambia con `WHISPER_MODEL_SIZE`. Non serve installare CUDA, bastano i driver aggiornati della scheda.
+Con la scheda NVIDIA usa il modello `turbo`, senza usa `small`: si cambia con `WHISPER_MODEL_SIZE`. Non serve installare CUDA, bastano i driver aggiornati della scheda. Con WSL vale la colonna «Mac e Linux» e il driver è quello di Windows. La parte con la scheda NVIDIA non è ancora stata provata su un computer vero: se non parte, usa la trascrizione normale con Gemini.
 
 ## Com'è fatto
 
