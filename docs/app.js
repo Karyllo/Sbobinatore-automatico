@@ -141,7 +141,7 @@ async function lavora(v, g, lingua) {
   let fatti = 0;
   passo("pulizia", 0, n);
   const puliti = await insieme(blocchi, inParallelo, async (b, i) => {
-    const r = await unaVolta(["pulizia", lingua, MODELLI.pulizia, PROMPT[lingua].refiner, blocchi[i - 1] ?? "", b, blocchi[i + 1] ?? ""], () => g.pulisci(blocchi, i, lingua));
+    const r = await unaVolta(["pulizia", lingua, MODELLI.pulizia, PROMPT[lingua].pulizia, blocchi[i - 1] ?? "", b, blocchi[i + 1] ?? ""], () => g.pulisci(blocchi, i, lingua));
     passo("pulizia", ++fatti, n);
     return r;
   });
@@ -152,7 +152,7 @@ async function lavora(v, g, lingua) {
   passo("appunti", 0, n);
   const esiti = await insieme(puliti, inParallelo, async ({ ok: b }, i) => {
     g.segnale.throwIfAborted();
-    const r = await unaVolta(["appunti", lingua, MODELLI.appunti[0], PROMPT[lingua].notes_generator, b, i, n], () => g.appunti(b, i, n, lingua));
+    const r = await unaVolta(["appunti", lingua, MODELLI.appunti[0], PROMPT[lingua].appunti, b, i, n], () => g.appunti(b, i, n, lingua));
     passo("appunti", ++fatti, n);
     return r;
   });
@@ -212,6 +212,7 @@ async function avvia() {
 }
 
 // ---------------------------------------------------------------- eventi
+$("lingua").append(...Object.entries(PROMPT).map(([sigla, l]) => new Option(l.nome, sigla)));
 for (const k of (localStorage.getItem("sbobinatore-chiave") ?? sessionStorage.getItem("sbobinatore-chiave") ?? "").split("\n")) campo(k);
 $("altra").hidden = PROVA;
 $("altra").addEventListener("click", () => campo().focus());

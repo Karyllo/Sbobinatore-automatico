@@ -228,7 +228,7 @@ export class Gemini {
     return this.conRitenti(MODELLI.trascrizione, 6, cosa, async (m, chiave) => {
       const dedicato = m.includes("transcribe");      // fatti apposta: niente prompt né ragionamento
       const audio = { inlineData: { mimeType: mime, data: base64 } };
-      const r = await this.chiama(chiave, m, dedicato ? [audio] : [audio, { text: PROMPT[lingua].transcriber }],
+      const r = await this.chiama(chiave, m, dedicato ? [audio] : [audio, { text: PROMPT[lingua].trascrizione }],
         { temperature: 0, maxOutputTokens: 65536, ...(dedicato ? {} : { thinkingConfig: { thinkingLevel: "LOW" } }) });
       if (r.fine === "MAX_TOKENS") throw new ErroreGemini("trascrizione troncata.", "altro");
       if (!r.testo.trim()) {
@@ -241,9 +241,9 @@ export class Gemini {
 
   // Se la pulizia non riesce si va avanti col testo originale: non è un motivo per fermarsi.
   async pulisci(blocchi, i, lingua) {
-    const prima = i ? blocchi[i - 1].split(" ").slice(-PAROLE_CONTESTO).join(" ") : "Inizio";
-    const dopo = i < blocchi.length - 1 ? blocchi[i + 1].split(" ").slice(0, PAROLE_CONTESTO).join(" ") : "Fine";
-    const testo = riempi(PROMPT[lingua].refiner, { previous_context: prima, current_chunk: blocchi[i], next_context: dopo });
+    const prima = i ? blocchi[i - 1].split(" ").slice(-PAROLE_CONTESTO).join(" ") : PROMPT[lingua].inizio;
+    const dopo = i < blocchi.length - 1 ? blocchi[i + 1].split(" ").slice(0, PAROLE_CONTESTO).join(" ") : PROMPT[lingua].fine;
+    const testo = riempi(PROMPT[lingua].pulizia, { previous_context: prima, current_chunk: blocchi[i], next_context: dopo });
     try {
       return await this.conRitenti([MODELLI.pulizia], 3, `Pulizia del blocco ${i + 1}`, async (m, chiave) => {
         const r = await this.chiama(chiave, m, [{ text: testo }], { temperature: 0.1, maxOutputTokens: 8192 }, 180);
@@ -258,8 +258,8 @@ export class Gemini {
   }
 
   appunti(blocco, i, totale, lingua) {
-    const testo = riempi(PROMPT[lingua].notes_generator, { chunk_text: blocco, part_number: i + 1, total_parts: totale })
-      + "\n\nIMPORTANTE: Usa titoli, sottotitoli e vai a capo spesso.";
+    const testo = riempi(PROMPT[lingua].appunti, { chunk_text: blocco, part_number: i + 1, total_parts: totale })
+      + "\n\n" + PROMPT[lingua].appunti_extra;
     return this.conRitenti(MODELLI.appunti, 5, `Appunti, blocco ${i + 1}`, async (m, chiave) => {
       const r = await this.inSottofondo(chiave, m, testo, { temperature: 0.3, top_p: 0.95, max_output_tokens: 65536, thinking_level: "high" });
       if (!r.trim()) throw new ErroreGemini("risposta vuota.", "altro");

@@ -29,7 +29,7 @@ from config import (
     MISSING_MODEL_MESSAGE,
     MODEL_TRANSCRIBER,
     MODEL_TRANSCRIBER_FALLBACK,
-    PROMPT_TRANSCRIBER,
+    PROMPT,
 )
 
 # Singleton del modello Whisper: viene caricato una sola volta alla prima chiamata
@@ -210,7 +210,7 @@ def _transcribe_part(part: Path, keys: list[str], max_retries: int = 5) -> str:
             dedicated = "transcribe" in model      # fatti apposta per trascrivere: niente prompt né ragionamento
             response = client.models.generate_content(
                 model=model,
-                contents=[audio] if dedicated else [audio, PROMPT_TRANSCRIBER],
+                contents=[audio] if dedicated else [audio, PROMPT["trascrizione"]],
                 config=types.GenerateContentConfig(
                     temperature=0.0,
                     max_output_tokens=65536,

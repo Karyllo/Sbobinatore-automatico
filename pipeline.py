@@ -2,7 +2,7 @@ from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from cache import PartCache
-from config import MAX_CONCURRENT_WORKERS, MODEL_NOTES, OUTPUT_DIR, PROMPT_NOTES_GENERATOR
+from config import MAX_CONCURRENT_WORKERS, MODEL_NOTES, OUTPUT_DIR, PROMPT
 from chunker import chunk_text
 from workers import refine_chunk, generate_notes_chunk
 
@@ -38,7 +38,7 @@ def process_transcription(file_path: Path, api_pool: dict):
     # 1. Divisione in chunk, tenendo quelli già fatti in un avvio precedente
     chunks = chunk_text(raw)
     cache = PartCache(f"appunti_{file_path.stem}")
-    cache_keys = [f"{MODEL_NOTES}|{PROMPT_NOTES_GENERATOR}|{c}" for c in chunks]
+    cache_keys = [f"{MODEL_NOTES}|{PROMPT['appunti']}|{c}" for c in chunks]
     results: list = [cache.get(i, k) for i, k in enumerate(cache_keys)]
     todo = [i for i, r in enumerate(results) if r is None]
     print(f"1. Testo diviso in {len(chunks)} blocchi" + (f" ({len(chunks) - len(todo)} già fatti)." if len(todo) < len(chunks) else "."))

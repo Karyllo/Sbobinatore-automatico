@@ -8,7 +8,7 @@ from config import (
     MAX_REFINER_RETRIES, MAX_NOTES_RETRIES,
     CONTEXT_WINDOW_WORDS, SAFETY_SETTINGS,
     MODEL_REFINER, MODEL_NOTES, MODEL_NOTES_FALLBACK,
-    PROMPT_REFINER, PROMPT_NOTES_GENERATOR, DAILY_QUOTA_MESSAGE, MISSING_MODEL_MESSAGE,
+    PROMPT, DAILY_QUOTA_MESSAGE, MISSING_MODEL_MESSAGE,
 )
 
 
@@ -26,12 +26,12 @@ def refine_chunk(args: tuple):
 
     time.sleep(random.uniform(0.1, 1.0))
 
-    prev_ctx = "Inizio" if i == 0 \
+    prev_ctx = PROMPT["inizio"] if i == 0 \
         else " ".join(all_chunks[i - 1].split()[-CONTEXT_WINDOW_WORDS:])
-    next_ctx = "Fine" if i >= len(all_chunks) - 1 \
+    next_ctx = PROMPT["fine"] if i >= len(all_chunks) - 1 \
         else " ".join(all_chunks[i + 1].split()[:CONTEXT_WINDOW_WORDS])
 
-    prompt = PROMPT_REFINER.format(
+    prompt = PROMPT["pulizia"].format(
         previous_context=prev_ctx,
         current_chunk=chunk,
         next_context=next_ctx,
@@ -83,12 +83,12 @@ def generate_notes_chunk(args: tuple):
     time.sleep(random.uniform(1.0, 3.0))
     print(f"      -> [Thinking] Avvio blocco {part_number}/{total_chunks}...")
 
-    prompt = PROMPT_NOTES_GENERATOR.format(
+    prompt = PROMPT["appunti"].format(
         chunk_text=chunk,
         part_number=part_number,
         total_parts=total_chunks,
     )
-    prompt += "\n\nIMPORTANTE: Usa titoli, sottotitoli e vai a capo spesso."
+    prompt += "\n\n" + PROMPT["appunti_extra"]
 
     # prima il modello principale con tutte le chiavi (cominciando dalla propria), poi la riserva
     models = list(dict.fromkeys((MODEL_NOTES, MODEL_NOTES_FALLBACK)))

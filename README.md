@@ -99,8 +99,16 @@ Sono in `config.py`. Le più utili:
 
 | Parametro | Predefinito | Cosa fa |
 |---|---|---|
-| `LANGUAGE` | `"it"` | lingua degli appunti: `"it"` o `"en"` |
+| `LANGUAGE` | `"it"` | lingua della lezione e degli appunti: `"it"`, `"en"` o `"es"` (vedi [Aggiungere una lingua](#aggiungere-una-lingua)) |
 | `MODEL_…` | | i modelli di Gemini: vedi sotto |
+
+### Aggiungere una lingua
+
+I testi stanno in `lingue.csv`: una riga per ogni testo, una colonna per lingua. Si apre con Excel, Numbers o Fogli Google.
+
+1. Aggiungi una colonna e nella prima riga scrivi la sigla della lingua, per esempio `fr` per il francese (sono le sigle di Whisper: `fr`, `de`, `pt`…).
+2. Riempi la colonna traducendo i testi. Non tradurre le parole tra graffe, come `{chunk_text}`, e `[SILENZIO]`.
+3. Salva di nuovo come CSV (UTF-8) e in `config.py` scrivi `LANGUAGE = "fr"`.
 
 ### Aggiornare i modelli Gemini
 
@@ -164,4 +172,5 @@ Con la scheda NVIDIA usa il modello `turbo`, senza usa `small`: si cambia con `W
 | `pipeline.py` | mette in fila i blocchi e salva il risultato |
 | `cache.py` | conserva le parti già fatte, per riprendere |
 | `api_pool.py`, `rate_limiter.py` | chiave, limiti al minuto, tempi massimi |
-| `config.py` | impostazioni e prompt |
+| `config.py` | impostazioni |
+| `lingue.csv` | le istruzioni per il modello, una colonna per lingua |

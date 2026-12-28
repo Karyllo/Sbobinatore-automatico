@@ -1,3 +1,4 @@
+import csv
 from pathlib import Path
 from google.genai import types
 
@@ -11,7 +12,7 @@ CACHE_DIR        = Path(".cache")                # pezzi già fatti, per riprend
 # LINGUA
 # ---------------------------------------------------------------------------
 
-# Lingua attiva: "en" | "it"
+# Lingua attiva: "it" | "en" | "es" (una per ogni colonna di lingue.csv)
 # Controlla i prompt inviati ai modelli e la lingua di trascrizione Whisper.
 LANGUAGE = "it"
 
@@ -75,115 +76,22 @@ SAFETY_SETTINGS = [
 ]
 
 # ---------------------------------------------------------------------------
-# PROMPT — versioni bilingue
+# PROMPT: in lingue.csv, una riga per testo e una colonna per lingua
 # ---------------------------------------------------------------------------
 
-_PROMPTS: dict[str, dict[str, str]] = {
-    "en": {
-        "transcriber": """
-Faithfully transcribe the attached audio in English.
-RULES:
-- Report EVERYTHING that is said, without summarizing or omitting anything
-- Preserve technical terms and proper nouns exactly as pronounced
-- Separate paragraphs with a blank line whenever the topic changes or a long pause occurs
-- Do not add titles, formatting, or your own commentary
-- Return ONLY the transcribed text
-- If nobody speaks in the audio, reply only [SILENZIO]: never make up any text
-""",
-        "refiner": """
-Refine this academic lecture transcript to make it more coherent and readable.
-RULES:
-- Keep all original content intact
-- Correct only obvious transcription errors
-- Improve punctuation and sentence structure
-- Do NOT add any content not present in the original text
-- Return ONLY the refined text
+def leggi_lingue(file: Path = Path(__file__).resolve().parent / "lingue.csv") -> dict[str, dict[str, str]]:
+    """Sigla della lingua → i suoi testi. Accetta anche il punto e virgola, che Excel in italiano usa quando salva."""
+    with open(file, encoding="utf-8-sig", newline="") as f:
+        intestazione = f.readline()
+        f.seek(0)
+        righe = list(csv.DictReader(f, delimiter=";" if ";" in intestazione else ","))
+    lingue = [c for c in righe[0] if c and c not in ("testo", "nota")]
+    return {l: {r["testo"]: (r[l] or "").replace("\r\n", "\n") for r in righe if r["testo"]} for l in lingue}
 
-PREVIOUS CONTEXT: {previous_context}
-TEXT TO REFINE:
-{current_chunk}
-NEXT CONTEXT: {next_context}
-""",
-        "notes_generator": """
-Act as a university professor. Write official lecture notes based on this transcript.
-Your task is to convert the lecture transcript into complete university notes, preserving the professor's voice.
 
-OBJECTIVE:
-Transform spoken language into rigorous academic prose WITHOUT summarizing.
-The length and level of detail must be nearly identical to the input.
-**Natural Register:** Keep the lecturer's tone. If they use simple terms, use simple terms. Only clean up syntax (remove filler words, repetitions), but do not make the text artificially formal.
-
-FORMATTING INSTRUCTIONS:
-1. Use `## Title` and `### Subtitle` to structure the text.
-2. Always insert a blank line between paragraphs.
-3. Convert ALL formulas to LaTeX: inline $f(x)$ or block $$ \\int f(x) dx $$.
-4. Avoid bullet points unless strictly necessary; prefer flowing discursive prose.
-
-CONTEXT: Part {part_number} of {total_parts}.
-
---- TRANSCRIPT ---
-{chunk_text}
---- END TRANSCRIPT ---
-
-Generate the structured lecture notes:
-""",
-    },
-    "it": {
-        "transcriber": """
-Trascrivi fedelmente l'audio allegato in italiano.
-REGOLE:
-- Riporta TUTTO ciò che viene detto, senza riassumere o omettere
-- Mantieni i termini tecnici e i nomi propri esattamente come pronunciati
-- Separa i paragrafi con una riga vuota ogni volta che cambia concetto o c'è una pausa lunga
-- Non aggiungere titoli, formattazione o commenti tuoi
-- Restituisci SOLO il testo trascritto
-- Se nell'audio non parla nessuno, rispondi solo [SILENZIO]: non inventare mai del testo
-""",
-        "refiner": """
-Perfeziona questo testo di una trascrizione accademica per renderlo più coerente e leggibile.
-REGOLE:
-- Mantieni tutto il contenuto originale
-- Correggi solo errori di trascrizione evidenti
-- Migliora la punteggiatura e la struttura delle frasi
-- NON aggiungere contenuti non presenti nel testo originale
-- Restituisci SOLO il testo perfezionato
-
-CONTESTO PRECEDENTE: {previous_context}
-TESTO DA PERFEZIONARE:
-{current_chunk}
-CONTESTO SUCCESSIVO: {next_context}
-""",
-        "notes_generator": """
-Agisci come un professore universitario. Redigi dispense ufficiali basate su questa trascrizione.
-Il tuo compito è convertire la trascrizione della lezione in dispense universitarie complete, mantenendo il registro del professore.
-
-OBIETTIVO:
-Trasforma il linguaggio parlato in linguaggio accademico rigoroso SENZA RIASSUMERE.
-La lunghezza e il livello di dettaglio devono essere quasi identici all'input.
-**Registro Naturale:** Mantieni il tono del docente. Se usa termini semplici, usa termini semplici. Pulisci solo la sintassi (togli "eh", "cioè", ripetizioni), ma non rendere il testo artificialmente aulico.
-
-ISTRUZIONI DI FORMATTAZIONE:
-1. Usa `## Titolo` e `### Sottotitolo` per strutturare il testo.
-2. Inserisci SEMPRE una riga vuota tra i paragrafi.
-3. Converti TUTTE le formule in LaTeX: inline $f(x)$ o blocco $$ \\int f(x) dx $$.
-4. Non usare elenchi puntati se non strettamente necessario; preferisci il testo discorsivo articolato.
-
-CONTESTO: Parte {part_number} di {total_parts}.
-
---- TRASCRIZIONE ---
-{chunk_text}
---- FINE TRASCRIZIONE ---
-
-Genera la dispensa strutturata:
-""",
-    },
-}
-
-# Validazione al momento dell'import
-if LANGUAGE not in _PROMPTS:
-    raise ValueError(f"Lingua non supportata: '{LANGUAGE}'. Valori validi: {list(_PROMPTS)}")
-
-# Prompt attivi — gli altri moduli importano questi nomi direttamente
-PROMPT_TRANSCRIBER    = _PROMPTS[LANGUAGE]["transcriber"]
-PROMPT_REFINER        = _PROMPTS[LANGUAGE]["refiner"]
-PROMPT_NOTES_GENERATOR = _PROMPTS[LANGUAGE]["notes_generator"]
+_LINGUE = leggi_lingue()
+if LANGUAGE not in _LINGUE:
+    raise SystemExit(f"Lingua non disponibile: '{LANGUAGE}' in config.py. Puoi scegliere: {', '.join(_LINGUE)}")
+PROMPT = _LINGUE[LANGUAGE]
+if _vuoti := [k for k, v in PROMPT.items() if not v.strip()]:
+    raise SystemExit(f"In lingue.csv, colonna '{LANGUAGE}', mancano questi testi: {', '.join(_vuoti)}")

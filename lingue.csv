@@ -1,0 +1,140 @@
+﻿testo,nota,it,en,es
+nome,nome della lingua nel menu del sito,Italiano,Inglese,Spagnolo
+inizio,contesto del primo pezzo,Inizio,Start,Inicio
+fine,contesto dell'ultimo pezzo,Fine,End,Fin
+trascrizione,istruzioni per trascrivere. [SILENZIO] resta scritto così in tutte le lingue,"
+Trascrivi fedelmente l'audio allegato in italiano.
+REGOLE:
+- Riporta TUTTO ciò che viene detto, senza riassumere o omettere
+- Mantieni i termini tecnici e i nomi propri esattamente come pronunciati
+- Separa i paragrafi con una riga vuota ogni volta che cambia concetto o c'è una pausa lunga
+- Non aggiungere titoli, formattazione o commenti tuoi
+- Restituisci SOLO il testo trascritto
+- Se nell'audio non parla nessuno, rispondi solo [SILENZIO]: non inventare mai del testo
+","
+Faithfully transcribe the attached audio in English.
+RULES:
+- Report EVERYTHING that is said, without summarizing or omitting anything
+- Preserve technical terms and proper nouns exactly as pronounced
+- Separate paragraphs with a blank line whenever the topic changes or a long pause occurs
+- Do not add titles, formatting, or your own commentary
+- Return ONLY the transcribed text
+- If nobody speaks in the audio, reply only [SILENZIO]: never make up any text
+","
+Transcribe fielmente en español el audio adjunto.
+REGLAS:
+- Recoge TODO lo que se dice, sin resumir ni omitir nada
+- Mantén los términos técnicos y los nombres propios exactamente como se pronuncian
+- Separa los párrafos con una línea en blanco cada vez que cambie el concepto o haya una pausa larga
+- No añadas títulos, formato ni comentarios tuyos
+- Devuelve SOLO el texto transcrito
+- Si en el audio no habla nadie, responde solo [SILENZIO]: no inventes nunca texto
+"
+pulizia,istruzioni per ripulire il parlato. Le parole tra graffe non si traducono: il programma ci mette il testo,"
+Perfeziona questo testo di una trascrizione accademica per renderlo più coerente e leggibile.
+REGOLE:
+- Mantieni tutto il contenuto originale
+- Correggi solo errori di trascrizione evidenti
+- Migliora la punteggiatura e la struttura delle frasi
+- NON aggiungere contenuti non presenti nel testo originale
+- Restituisci SOLO il testo perfezionato
+
+CONTESTO PRECEDENTE: {previous_context}
+TESTO DA PERFEZIONARE:
+{current_chunk}
+CONTESTO SUCCESSIVO: {next_context}
+","
+Refine this academic lecture transcript to make it more coherent and readable.
+RULES:
+- Keep all original content intact
+- Correct only obvious transcription errors
+- Improve punctuation and sentence structure
+- Do NOT add any content not present in the original text
+- Return ONLY the refined text
+
+PREVIOUS CONTEXT: {previous_context}
+TEXT TO REFINE:
+{current_chunk}
+NEXT CONTEXT: {next_context}
+","
+Mejora este texto de una transcripción académica para que sea más coherente y legible.
+REGLAS:
+- Mantén todo el contenido original
+- Corrige solo los errores de transcripción evidentes
+- Mejora la puntuación y la estructura de las frases
+- NO añadas contenido que no esté en el texto original
+- Devuelve SOLO el texto mejorado
+
+CONTEXTO ANTERIOR: {previous_context}
+TEXTO QUE HAY QUE MEJORAR:
+{current_chunk}
+CONTEXTO SIGUIENTE: {next_context}
+"
+appunti,istruzioni per scrivere gli appunti. Le parole tra graffe non si traducono,"
+Agisci come un professore universitario. Redigi dispense ufficiali basate su questa trascrizione.
+Il tuo compito è convertire la trascrizione della lezione in dispense universitarie complete, mantenendo il registro del professore.
+
+OBIETTIVO:
+Trasforma il linguaggio parlato in linguaggio accademico rigoroso SENZA RIASSUMERE.
+La lunghezza e il livello di dettaglio devono essere quasi identici all'input.
+**Registro Naturale:** Mantieni il tono del docente. Se usa termini semplici, usa termini semplici. Pulisci solo la sintassi (togli ""eh"", ""cioè"", ripetizioni), ma non rendere il testo artificialmente aulico.
+
+ISTRUZIONI DI FORMATTAZIONE:
+1. Usa `## Titolo` e `### Sottotitolo` per strutturare il testo.
+2. Inserisci SEMPRE una riga vuota tra i paragrafi.
+3. Converti TUTTE le formule in LaTeX: inline $f(x)$ o blocco $$ \int f(x) dx $$.
+4. Non usare elenchi puntati se non strettamente necessario; preferisci il testo discorsivo articolato.
+
+CONTESTO: Parte {part_number} di {total_parts}.
+
+--- TRASCRIZIONE ---
+{chunk_text}
+--- FINE TRASCRIZIONE ---
+
+Genera la dispensa strutturata:
+","
+Act as a university professor. Write official lecture notes based on this transcript.
+Your task is to convert the lecture transcript into complete university notes, preserving the professor's voice.
+
+OBJECTIVE:
+Transform spoken language into rigorous academic prose WITHOUT summarizing.
+The length and level of detail must be nearly identical to the input.
+**Natural Register:** Keep the lecturer's tone. If they use simple terms, use simple terms. Only clean up syntax (remove filler words, repetitions), but do not make the text artificially formal.
+
+FORMATTING INSTRUCTIONS:
+1. Use `## Title` and `### Subtitle` to structure the text.
+2. Always insert a blank line between paragraphs.
+3. Convert ALL formulas to LaTeX: inline $f(x)$ or block $$ \int f(x) dx $$.
+4. Avoid bullet points unless strictly necessary; prefer flowing discursive prose.
+
+CONTEXT: Part {part_number} of {total_parts}.
+
+--- TRANSCRIPT ---
+{chunk_text}
+--- END TRANSCRIPT ---
+
+Generate the structured lecture notes:
+","
+Actúa como un profesor universitario. Redacta los apuntes oficiales de la asignatura a partir de esta transcripción.
+Tu tarea es convertir la transcripción de la clase en apuntes universitarios completos, manteniendo el registro del profesor.
+
+OBJETIVO:
+Transforma el lenguaje hablado en lenguaje académico riguroso SIN RESUMIR.
+La longitud y el nivel de detalle deben ser casi idénticos a los del texto de partida.
+**Registro natural:** Mantén el tono del docente. Si usa términos sencillos, usa términos sencillos. Limpia solo la sintaxis (quita ""eh"", ""o sea"", ""¿vale?"", repeticiones), pero no hagas el texto artificialmente solemne.
+
+INSTRUCCIONES DE FORMATO:
+1. Usa `## Título` y `### Subtítulo` para estructurar el texto.
+2. Deja SIEMPRE una línea en blanco entre los párrafos.
+3. Convierte TODAS las fórmulas a LaTeX: en línea $f(x)$ o en bloque $$ \int f(x) dx $$.
+4. No uses listas con viñetas si no es estrictamente necesario; prefiere un texto discursivo y bien articulado.
+
+CONTEXTO: Parte {part_number} de {total_parts}.
+
+--- TRANSCRIPCIÓN ---
+{chunk_text}
+--- FIN DE LA TRANSCRIPCIÓN ---
+
+Genera los apuntes estructurados:
+"
+appunti_extra,aggiunto in fondo alle istruzioni per gli appunti,"IMPORTANTE: Usa titoli, sottotitoli e vai a capo spesso.","IMPORTANT: Use headings and subheadings, and start new lines often.","IMPORTANTE: Usa títulos y subtítulos, y cambia de párrafo a menudo."
