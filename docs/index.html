@@ -7,8 +7,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; worker-src 'self' blob:; connect-src 'self' https://generativelanguage.googleapis.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Sbobinatore</title>
-<link rel="stylesheet" href="style.css">
-<script type="module" src="app.js"></script>
+<link rel="stylesheet" href="style.css?v=7adc70e2">
+<script type="module" src="app.js?v=7adc70e2"></script>
 </head>
 <body>
 <main>
@@ -38,6 +38,9 @@
     <label class="riga">Lingua della lezione
       <select id="lingua"></select>
     </label>
+    <label class="riga">Lingua degli appunti
+      <select id="scrittura"></select>
+    </label>
   </section>
 
   <div class="azioni">
@@ -60,7 +63,8 @@
   <section id="risultato" hidden>
     <h2 id="titolo"></h2>
     <div class="azioni">
-      <button id="scarica">Scarica gli appunti</button>
+      <button id="pdf">Salva in PDF</button>
+      <button id="scarica">Scarica per Obsidian (.md)</button>
       <button id="scarica-testo" class="leggero">Scarica la trascrizione</button>
       <button id="tutti" class="leggero" hidden>Scarica tutto (.zip)</button>
     </div>
@@ -71,7 +75,7 @@
     <p><b>Tieni aperta questa scheda</b> finché non ha finito. Se si chiude o qualcosa si interrompe, riapri la pagina e scegli gli stessi file: riprende da dove era arrivata.</p>
     <p><b>Molte lezioni insieme?</b> La chiave gratuita ha un limite al giorno. Quando finisce, la pagina si ferma e il giorno dopo, dalle 9, riparte dal punto giusto.</p>
     <p><b>Privacy.</b> Il file resta sul tuo computer. A Google va solo l'audio, per trascriverlo, poi il testo. Con la chiave gratuita Google può usare questi contenuti per migliorare i suoi prodotti: controlla di avere il permesso di usare la registrazione.</p>
-    <p>Meglio con Chrome o Edge aggiornati. Se qualcosa non va, c'è la <a href="https://github.com/Karyllo/Sbobinatore-automatico" target="_blank" rel="noopener noreferrer">versione da scaricare</a>. L'audio si legge con <a href="https://github.com/Vanilagy/mediabunny" target="_blank" rel="noopener noreferrer">Mediabunny</a> (licenza MPL-2.0).</p>
+    <p>Meglio con Chrome o Edge aggiornati. Se qualcosa non va, c'è la <a href="https://github.com/Karyllo/Sbobinatore-automatico" target="_blank" rel="noopener noreferrer">versione da scaricare</a>. L'audio si legge con <a href="https://github.com/Vanilagy/mediabunny" target="_blank" rel="noopener noreferrer">Mediabunny</a> (licenza MPL-2.0), le formule del PDF le disegna <a href="https://www.mathjax.org" target="_blank" rel="noopener noreferrer">MathJax</a> (licenza Apache 2.0).</p>
     <p><button id="pulisci" class="link">Cancella da questo browser le chiavi e i pezzi salvati</button></p>
   </footer>
 </main>

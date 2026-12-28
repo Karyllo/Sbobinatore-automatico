@@ -1,5 +1,5 @@
 // Logica senza interfaccia: divisione del testo, chiamate a Gemini, ritenti. Si prova anche con Node (prove/).
-import { MODELLI, PROMPT } from "./config.js";
+import { MODELLI, PROMPT } from "./config.js?v=7adc70e2";
 
 export const PAROLE_BLOCCO = 850;
 const PAROLE_CONTESTO = 100;
@@ -257,9 +257,10 @@ export class Gemini {
     }
   }
 
-  appunti(blocco, i, totale, lingua) {
+  // `lingua` è quella degli appunti; se la lezione è in un'altra (`da`), si chiede anche di tradurre
+  appunti(blocco, i, totale, lingua, da = lingua) {
     const testo = riempi(PROMPT[lingua].appunti, { chunk_text: blocco, part_number: i + 1, total_parts: totale })
-      + "\n\n" + PROMPT[lingua].appunti_extra;
+      + "\n\n" + PROMPT[lingua].appunti_extra + (da === lingua ? "" : "\n\n" + PROMPT[lingua].traduzione);
     return this.conRitenti(MODELLI.appunti, 5, `Appunti, blocco ${i + 1}`, async (m, chiave) => {
       const r = await this.inSottofondo(chiave, m, testo, { temperature: 0.3, top_p: 0.95, max_output_tokens: 65536, thinking_level: "high" });
       if (!r.trim()) throw new ErroreGemini("risposta vuota.", "altro");

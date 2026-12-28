@@ -16,6 +16,10 @@ CACHE_DIR        = Path(".cache")                # pezzi già fatti, per riprend
 # Controlla i prompt inviati ai modelli e la lingua di trascrizione Whisper.
 LANGUAGE = "it"
 
+# Lingua degli appunti: di solito la stessa della lezione. Per una lezione in spagnolo con gli appunti in italiano:
+# LANGUAGE = "es" e NOTES_LANGUAGE = "it"
+NOTES_LANGUAGE = LANGUAGE
+
 # ---------------------------------------------------------------------------
 # TRASCRIZIONE AUDIO
 # ---------------------------------------------------------------------------
@@ -90,8 +94,12 @@ def leggi_lingue(file: Path = Path(__file__).resolve().parent / "lingue.csv") ->
 
 
 _LINGUE = leggi_lingue()
-if LANGUAGE not in _LINGUE:
-    raise SystemExit(f"Lingua non disponibile: '{LANGUAGE}' in config.py. Puoi scegliere: {', '.join(_LINGUE)}")
-PROMPT = _LINGUE[LANGUAGE]
-if _vuoti := [k for k, v in PROMPT.items() if not v.strip()]:
-    raise SystemExit(f"In lingue.csv, colonna '{LANGUAGE}', mancano questi testi: {', '.join(_vuoti)}")
+for _l in (LANGUAGE, NOTES_LANGUAGE):
+    if _l not in _LINGUE:
+        raise SystemExit(f"Lingua non disponibile: '{_l}' in config.py. Puoi scegliere: {', '.join(_LINGUE)}")
+    if _vuoti := [k for k, v in _LINGUE[_l].items() if not v.strip()]:
+        raise SystemExit(f"In lingue.csv, colonna '{_l}', mancano questi testi: {', '.join(_vuoti)}")
+PROMPT = _LINGUE[LANGUAGE]                      # per trascrivere e ripulire
+PROMPT_APPUNTI = _LINGUE[NOTES_LANGUAGE]        # per scrivere gli appunti
+# in fondo alle istruzioni per gli appunti; se la lezione è in un'altra lingua si chiede anche di tradurre
+EXTRA_APPUNTI = PROMPT_APPUNTI["appunti_extra"] + ("\n\n" + PROMPT_APPUNTI["traduzione"] if NOTES_LANGUAGE != LANGUAGE else "")

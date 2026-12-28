@@ -1,7 +1,7 @@
 // Prende un file audio o video dal disco e ne ricava pezzi di audio leggeri. Tutto nel browser: il file non viene mai
 // caricato per intero in memoria e il video non esce dal computer.
 import { ALL_FORMATS, BlobSource, BufferTarget, Conversion, Input, OggOutputFormat, Output, WavOutputFormat, canEncodeAudio }
-  from "./lib/mediabunny.min.mjs";
+  from "./lib/mediabunny.min.mjs?v=7adc70e2";
 
 const MINUTI = 10;
 

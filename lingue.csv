@@ -138,3 +138,16 @@ CONTEXTO: Parte {part_number} de {total_parts}.
 Genera los apuntes estructurados:
 "
 appunti_extra,aggiunto in fondo alle istruzioni per gli appunti,"IMPORTANTE: Usa titoli, sottotitoli e vai a capo spesso.","IMPORTANT: Use headings and subheadings, and start new lines often.","IMPORTANTE: Usa títulos y subtítulos, y cambia de párrafo a menudo."
+traduzione,aggiunta alle istruzioni per gli appunti solo quando la lezione è in un'altra lingua,"LINGUA: la trascrizione è in un'altra lingua. Scrivi tutta la dispensa in italiano, titoli compresi: traduci senza riassumere e senza saltare niente.
+- Usa i termini tecnici che si usano davvero nei testi universitari italiani, non traduzioni parola per parola.
+- La prima volta che compare un termine tecnico importante, metti tra parentesi l'originale in corsivo.
+- Se un termine in italiano si usa nella lingua originale, lascialo così.
+- Formule, simboli e nomi delle variabili restano uguali.","LANGUAGE: the transcript is in another language. Write the entire notes in English, headings included: translate without summarizing and without skipping anything.
+- Use the technical terms actually used in English university textbooks, not word-for-word translations.
+- The first time an important technical term appears, put the original in italics in parentheses.
+- If a term is normally used in its original language in English, leave it as it is.
+- Formulas, symbols and variable names stay the same.","IDIOMA: la transcripción está en otro idioma. Escribe todos los apuntes en español, incluidos los títulos: traduce sin resumir y sin saltarte nada.
+- Usa los términos técnicos que se emplean de verdad en los textos universitarios en español, no traducciones palabra por palabra.
+- La primera vez que aparezca un término técnico importante, pon el original en cursiva entre paréntesis.
+- Si un término se usa en español en su idioma original, déjalo así.
+- Las fórmulas, los símbolos y los nombres de las variables no cambian."

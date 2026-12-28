@@ -8,7 +8,7 @@ from config import (
     MAX_REFINER_RETRIES, MAX_NOTES_RETRIES,
     CONTEXT_WINDOW_WORDS, SAFETY_SETTINGS,
     MODEL_REFINER, MODEL_NOTES, MODEL_NOTES_FALLBACK,
-    PROMPT, DAILY_QUOTA_MESSAGE, MISSING_MODEL_MESSAGE,
+    PROMPT, PROMPT_APPUNTI, EXTRA_APPUNTI, DAILY_QUOTA_MESSAGE, MISSING_MODEL_MESSAGE,
 )
 
 
@@ -83,12 +83,12 @@ def generate_notes_chunk(args: tuple):
     time.sleep(random.uniform(1.0, 3.0))
     print(f"      -> [Thinking] Avvio blocco {part_number}/{total_chunks}...")
 
-    prompt = PROMPT["appunti"].format(
+    prompt = PROMPT_APPUNTI["appunti"].format(
         chunk_text=chunk,
         part_number=part_number,
         total_parts=total_chunks,
     )
-    prompt += "\n\n" + PROMPT["appunti_extra"]
+    prompt += "\n\n" + EXTRA_APPUNTI
 
     # prima il modello principale con tutte le chiavi (cominciando dalla propria), poi la riserva
     models = list(dict.fromkeys((MODEL_NOTES, MODEL_NOTES_FALLBACK)))

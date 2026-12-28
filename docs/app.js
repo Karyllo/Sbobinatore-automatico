@@ -1,7 +1,7 @@
-import { Gemini, dividi, insieme } from "./core.js";
-import { MODELLI, PROMPT } from "./config.js";
-import { apri, inBase64 } from "./audio.js";
-import { base, daInput, daTrascinamento, eTesto, filtra, zip } from "./file.js";
+import { Gemini, dividi, insieme } from "./core.js?v=7adc70e2";
+import { MODELLI, PROMPT } from "./config.js?v=7adc70e2";
+import { apri, inBase64 } from "./audio.js?v=7adc70e2";
+import { base, daInput, daTrascinamento, eTesto, filtra, zip } from "./file.js?v=7adc70e2";
 
 const $ = (id) => document.getElementById(id);
 // Solo per le prove sul proprio computer: /?prova passa da prove/server.py, che aggiunge la chiave da sé.
@@ -89,7 +89,7 @@ function mostra(v) {
   mostrata = v;
   $("titolo").textContent = v.nome + (v.completa ? "" : v.appunti ? " (incompleti)" : " (solo la trascrizione)");
   $("anteprima").textContent = v.appunti || v.testo;
-  $("scarica").hidden = !v.appunti;
+  $("scarica").hidden = $("pdf").hidden = !v.appunti;
   $("tutti").hidden = coda.filter((x) => x.appunti || x.testo).length < 2;
   $("risultato").hidden = false;
   disegna();
@@ -132,7 +132,7 @@ async function trascrivi(g, lingua, file) {
   return tutto;
 }
 
-async function lavora(v, g, lingua) {
+async function lavora(v, g, lingua, scrittura) {
   const testo = v.testo ??= await trascrivi(g, lingua, v.file);
   passo("trascrizione", 1, 1, "fatta");
 
@@ -152,7 +152,7 @@ async function lavora(v, g, lingua) {
   passo("appunti", 0, n);
   const esiti = await insieme(puliti, inParallelo, async ({ ok: b }, i) => {
     g.segnale.throwIfAborted();
-    const r = await unaVolta(["appunti", lingua, MODELLI.appunti[0], PROMPT[lingua].appunti, b, i, n], () => g.appunti(b, i, n, lingua));
+    const r = await unaVolta(["appunti", scrittura === lingua ? lingua : `${lingua}>${scrittura}`, MODELLI.appunti[0], PROMPT[scrittura].appunti, b, i, n], () => g.appunti(b, i, n, scrittura, lingua));
     passo("appunti", ++fatti, n);
     return r;
   });
@@ -165,7 +165,7 @@ async function lavora(v, g, lingua) {
 
 async function avvia() {
   controllo = new AbortController();
-  const lingua = $("lingua").value, mie = chiavi();
+  const lingua = $("lingua").value, scrittura = $("scrittura").value || lingua, mie = chiavi();
   inParallelo = Math.min(3 * Math.max(1, mie.length), 6);
   $("lavoro").hidden = false; $("ferma").hidden = false; $("diario").textContent = "";
   messaggio(""); tieniAcceso();
@@ -187,7 +187,7 @@ async function avvia() {
     scrivi(`— ${v.file.name}`);
     v.stato = "in corso…"; v.classe = ""; disegna();
     try {
-      await lavora(v, g, lingua);
+      await lavora(v, g, lingua, scrittura);
       v.stato = "fatta"; fatte++;
       mostra(v);
     } catch (e) {
@@ -212,7 +212,9 @@ async function avvia() {
 }
 
 // ---------------------------------------------------------------- eventi
-$("lingua").append(...Object.entries(PROMPT).map(([sigla, l]) => new Option(l.nome, sigla)));
+const lingue = () => Object.entries(PROMPT).map(([sigla, l]) => new Option(l.nome, sigla));
+$("lingua").replaceChildren(...lingue());
+$("scrittura").replaceChildren(new Option("La stessa della lezione", ""), ...lingue());
 for (const k of (localStorage.getItem("sbobinatore-chiave") ?? sessionStorage.getItem("sbobinatore-chiave") ?? "").split("\n")) campo(k);
 $("altra").hidden = PROVA;
 $("altra").addEventListener("click", () => campo().focus());
@@ -227,6 +229,14 @@ document.addEventListener("drop", async (e) => { $("zona").classList.remove("sop
 $("avvia").addEventListener("click", avvia);
 $("ferma").addEventListener("click", () => controllo?.abort(new Error("fermato")));
 $("scarica").addEventListener("click", () => scarica(`${mostrata.nome}_appunti${mostrata.completa ? "" : "_INCOMPLETO"}.md`, mostrata.appunti));
+// PDF: una scheda a parte, slegata da questa (noopener), così la finestra di stampa non ferma il lavoro in corso qui
+const daStampare = new Map(), canale = new BroadcastChannel("sbobinatore-stampa");
+canale.onmessage = (e) => { const d = daStampare.get(e.data?.chiedo); if (d) canale.postMessage({ per: e.data.chiedo, ...d }); };
+$("pdf").addEventListener("click", () => {
+  const id = crypto.randomUUID(), a = document.createElement("a");
+  daStampare.set(id, { titolo: `${mostrata.nome}_appunti${mostrata.completa ? "" : "_INCOMPLETO"}`, testo: mostrata.appunti });
+  a.href = `stampa.html#${id}`; a.target = "_blank"; a.rel = "noopener"; a.click();
+});
 $("scarica-testo").addEventListener("click", () => scarica(`${mostrata.nome}_trascrizione.md`, mostrata.testo));
 $("tutti").addEventListener("click", () => scarica("appunti.zip", zip(coda.flatMap((v) => {
   const dove = (v.cartella ? `${v.cartella}/` : "") + v.nome;

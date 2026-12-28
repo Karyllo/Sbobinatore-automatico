@@ -99,7 +99,8 @@ Sono in `config.py`. Le più utili:
 
 | Parametro | Predefinito | Cosa fa |
 |---|---|---|
-| `LANGUAGE` | `"it"` | lingua della lezione e degli appunti: `"it"`, `"en"` o `"es"` (vedi [Aggiungere una lingua](#aggiungere-una-lingua)) |
+| `LANGUAGE` | `"it"` | lingua della lezione: `"it"`, `"en"` o `"es"` (vedi [Aggiungere una lingua](#aggiungere-una-lingua)) |
+| `NOTES_LANGUAGE` | come `LANGUAGE` | lingua degli appunti. Per avere in italiano gli appunti di una lezione in spagnolo: `LANGUAGE = "es"` e `NOTES_LANGUAGE = "it"`. La trascrizione resta nella lingua della lezione |
 | `MODEL_…` | | i modelli di Gemini: vedi sotto |
 
 ### Aggiungere una lingua

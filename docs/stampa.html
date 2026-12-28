@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- pagina separata: qui servono gli stili delle formule, ma non parla con nessun sito e non vede la chiave -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Appunti</title>
+<link rel="stylesheet" href="stampa.css?v=7adc70e2">
+<script type="module" src="stampa.js?v=7adc70e2"></script>
+</head>
+<body>
+<div id="barra">
+  <button id="salva" disabled>Salva come PDF</button>
+  <p id="stato" role="status">Preparo le formule…</p>
+</div>
+<article id="foglio"></article>
+</body>
+</html>
